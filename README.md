@@ -107,9 +107,23 @@ Prérequis : JDK 17 ou plus, Android SDK avec la plateforme 35.
 
 ```bash
 cd android
-./gradlew :app:assembleDebug
-# APK : android/app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleRelease
+# APK signé : android/app/build/outputs/apk/release/app-release.apk
 ```
+
+L’APK publié est un **build release signé** : ni `debuggable`, ni clé de debug. La signature vient de `android/keystore/keystore.properties` (fichier ignoré par git) et porte sur les schémas v2 et v3. Empreinte du certificat, à retrouver à l’identique dans chaque version publiée :
+
+```
+SHA-256 : E6:94:53:E4:5F:19:42:44:59:94:0B:24:D8:9D:8D:B2:E4:6E:17:8D:F1:62:BE:FE:80:24:82:EE:1F:3B:2D:32
+```
+
+Sans ce fichier, `assembleRelease` produit un APK non signé et le build reste identique : rien à installer sur un dépôt public. Vérifier une APK :
+
+```bash
+$ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
+```
+
+Un changement de clé casse la mise à jour : Android refuse d’installer une APK signée autrement, il faut désinstaller (et perdre les données locales). La 0.6.0 est la première version signée avec la clé de release.
 
 Tests (formatage des compteurs, comptes et codes, communautés et rôles, comparaison de versions, démarrage de l’activité, rendu des 14 écrans) :
 

@@ -1,6 +1,6 @@
 {
   "version": "0.6.0",
   "versionCode": 7,
-  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.6.0/StreamShere-0.6.0-debug.apk",
-  "notes": "Mes abonnements, offres combinées et centre de contrôle du fondateur : parcours complet en local, abonnements simulés, aucun paiement."
+  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.6.0/StreamShere-0.6.0.apk",
+  "notes": "Mes abonnements, offres combinées et centre de contrôle du fondateur. Première version signée avec la clé de release : désinstaller la version précédente une fois."
 }
