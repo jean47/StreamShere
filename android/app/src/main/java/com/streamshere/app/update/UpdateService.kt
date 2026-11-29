@@ -85,7 +85,7 @@ class UpdateService(private val context: Context) {
 
     companion object {
         const val MANIFEST_URL =
-            "https://raw.githubusercontent.com/jean47/StreamShere/main/android/updates/latest.json"
+            "https://raw.githubusercontent.com/jean47/StreamShere/android-app/android/updates/latest.json"
 
         fun isNewer(remoteVersionCode: Int, localVersionCode: Int): Boolean =
             remoteVersionCode > localVersionCode
