@@ -1,7 +1,5 @@
 package com.streamshere.app.ui.screens
 
-import android.content.Context
-import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -83,12 +81,14 @@ fun HomeScreen(
     var composerText by remember { mutableStateOf("") }
     var composerImage by remember { mutableStateOf<String?>(null) }
     var commentTarget by remember { mutableStateOf<Post?>(null) }
+    var editTarget by remember { mutableStateOf<Post?>(null) }
+    var deleteTarget by remember { mutableStateOf<Post?>(null) }
     var pollDialog by remember { mutableStateOf(false) }
     var liveDialog by remember { mutableStateOf(false) }
-    val context = LocalContext.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         composerImage = uri?.toString()
     }
+    val share = rememberPostSharer { id -> state.markShared(id) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -140,10 +140,9 @@ fun HomeScreen(
                     liked = post.id in state.liked,
                     onLike = { state.toggleLike(post.id) },
                     onComment = { commentTarget = post },
-                    onShare = {
-                        sharePost(context, post)
-                        state.markShared(post.id)
-                    },
+                    onShare = { share(post) },
+                    onEdit = { editTarget = post },
+                    onDelete = { deleteTarget = post },
                     onAuthorClick = onOpenProfile
                 )
             }
@@ -166,6 +165,27 @@ fun HomeScreen(
             onConfirm = {
                 state.addComment(post.id)
                 commentTarget = null
+            }
+        )
+    }
+
+    editTarget?.let { post ->
+        EditPostDialog(
+            post = post,
+            onDismiss = { editTarget = null },
+            onSave = { text ->
+                state.updatePost(post.id, text)
+                editTarget = null
+            }
+        )
+    }
+
+    deleteTarget?.let { post ->
+        DeletePostDialog(
+            onDismiss = { deleteTarget = null },
+            onConfirm = {
+                state.deletePost(post.id)
+                deleteTarget = null
             }
         )
     }
@@ -402,15 +422,4 @@ fun InfoDialog(title: String, message: String, onDismiss: () -> Unit) {
             }
         }
     )
-}
-
-private fun sharePost(context: Context, post: Post) {
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(
-            Intent.EXTRA_TEXT,
-            "${post.author.name} sur StreamShere : ${post.text}"
-        )
-    }
-    context.startActivity(Intent.createChooser(intent, "Partager la publication"))
 }

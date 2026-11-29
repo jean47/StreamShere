@@ -25,6 +25,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -57,7 +61,10 @@ fun ProfileScreen(
 ) {
     val user = state.currentUser
     val mine = state.posts
+    var editTarget by remember { mutableStateOf<Post?>(null) }
+    var deleteTarget by remember { mutableStateOf<Post?>(null) }
     val context = LocalContext.current
+    val share = rememberPostSharer { id -> state.markShared(id) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -176,19 +183,34 @@ fun ProfileScreen(
                         liked = post.id in state.liked,
                         onLike = { state.toggleLike(post.id) },
                         onComment = { state.addComment(post.id) },
-                        onShare = { sharePost(context, post) },
+                        onShare = { share(post) },
+                        onEdit = { editTarget = post },
+                        onDelete = { deleteTarget = post },
                         onAuthorClick = { }
                     )
                 }
             }
         }
     }
-}
 
-private fun sharePost(context: android.content.Context, post: Post) {
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, "${post.author.name} sur StreamShere : ${post.text}")
+    editTarget?.let { post ->
+        EditPostDialog(
+            post = post,
+            onDismiss = { editTarget = null },
+            onSave = { text ->
+                state.updatePost(post.id, text)
+                editTarget = null
+            }
+        )
     }
-    context.startActivity(Intent.createChooser(intent, "Partager la publication"))
+
+    deleteTarget?.let { post ->
+        DeletePostDialog(
+            onDismiss = { deleteTarget = null },
+            onConfirm = {
+                state.deletePost(post.id)
+                deleteTarget = null
+            }
+        )
+    }
 }

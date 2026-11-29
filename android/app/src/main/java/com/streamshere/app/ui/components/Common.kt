@@ -33,9 +33,14 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -282,8 +287,11 @@ fun PostCard(
     onComment: () -> Unit,
     onShare: () -> Unit,
     onAuthorClick: () -> Unit,
+    onEdit: (() -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    var menuOpen by remember { mutableStateOf(false) }
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -304,7 +312,41 @@ fun PostCard(
                         color = TextMuted
                     )
                 }
-                Icon(Icons.Filled.MoreVert, contentDescription = "Options", tint = TextMuted)
+                if (onEdit != null || onDelete != null) {
+                    Box {
+                        Icon(
+                            Icons.Filled.MoreVert,
+                            contentDescription = "Options de la publication",
+                            tint = TextMuted,
+                            modifier = Modifier.clickable { menuOpen = true }
+                        )
+                        DropdownMenu(
+                            expanded = menuOpen,
+                            onDismissRequest = { menuOpen = false }
+                        ) {
+                            if (onEdit != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Modifier", color = TextPrimary) },
+                                    onClick = {
+                                        menuOpen = false
+                                        onEdit()
+                                    }
+                                )
+                            }
+                            if (onDelete != null) {
+                                DropdownMenuItem(
+                                    text = { Text("Supprimer", color = LiveRed) },
+                                    onClick = {
+                                        menuOpen = false
+                                        onDelete()
+                                    }
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    Icon(Icons.Filled.MoreVert, contentDescription = "Options", tint = TextMuted)
+                }
             }
             if (post.text.isNotBlank()) {
                 Spacer(Modifier.height(12.dp))

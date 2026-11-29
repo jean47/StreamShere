@@ -13,11 +13,11 @@ StreamShere est un projet **indépendant**. Aucun code StreamShere ne vit dans C
 
 | Cible | État |
 | --- | --- |
-| Android | v0.2 — application locale fonctionnelle (ce dépôt) |
+| Android | v0.3 — application locale fonctionnelle (ce dépôt) |
 | Web | non commencé |
 | iOS | non commencé |
 
-## Application Android (v0.2)
+## Application Android (v0.3)
 
 Kotlin + Jetpack Compose, thème sombre noir profond / violet néon / cyan, navigation par barre inférieure.
 
@@ -32,7 +32,7 @@ Kotlin + Jetpack Compose, thème sombre noir profond / violet néon / cyan, navi
 
 ### Écrans et actions
 
-- **Accueil (Nexus)** — publier du texte et/ou une photo depuis la galerie, aimer, commenter, partager via la feuille Android. Fil vide au premier lancement, avec guide de démarrage.
+- **Accueil (Nexus)** — publier du texte et/ou une photo depuis la galerie, aimer, commenter, partager via la feuille Android. Le menu ⋮ d’une publication permet de la **modifier** ou de la **supprimer** ; le compteur de partages n’augmente que si le partage aboutit. Fil vide au premier lancement, avec guide de démarrage.
 - **Explorer (Explore Cyber)** — recherche réelle sur les publications, conversations et communautés ; catégories cliquables qui lancent une recherche.
 - **Live (LiveZone Central)** — programmer un direct, activer un rappel, démarrer le direct, regarder et écrire dans le chat.
 - **Messages (Connect Social)** — créer une conversation, rechercher un contact, envoyer des messages, badge de non-lus.

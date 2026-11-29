@@ -94,6 +94,20 @@ class StreamShereState(val store: Store = MemoryStore()) {
         persistPosts()
     }
 
+    fun updatePost(postId: String, text: String) {
+        val index = posts.indexOfFirst { it.id == postId }
+        if (index < 0) return
+        if (text.isBlank() && posts[index].imageUri == null) return
+        posts[index] = posts[index].copy(text = text.trim())
+        persistPosts()
+    }
+
+    fun deletePost(postId: String) {
+        posts.removeAll { it.id == postId }
+        liked.remove(postId)
+        persistPosts()
+    }
+
     fun addComment(postId: String) {
         val index = posts.indexOfFirst { it.id == postId }
         if (index < 0) return
