@@ -2,13 +2,12 @@ package com.streamshere.app.update
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.util.Base64
-import androidx.core.content.FileProvider
 import com.streamshere.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -38,39 +37,14 @@ class UpdateService(private val context: Context) {
         }.getOrNull()
     }
 
-    suspend fun download(info: UpdateInfo, onProgress: (Int) -> Unit = {}): File? =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val directory = File(context.getExternalFilesDir(null), "updates").apply { mkdirs() }
-                val target = File(directory, "streamshere-${info.version}.apk")
-                val connection = (URL(info.apkUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 15_000
-                    readTimeout = 30_000
-                    instanceFollowRedirects = true
-                }
-                connection.inputStream.use { input ->
-                    target.outputStream().use { output ->
-                        val total = connection.contentLengthLong
-                        val buffer = ByteArray(64 * 1024)
-                        var copied = 0L
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
-                            copied += read
-                            if (total > 0) onProgress(((copied * 100) / total).toInt())
-                        }
-                    }
-                }
-                target.takeIf { it.length() > 0 }
-            }.getOrNull()
-        }
-
-    fun install(file: File): Boolean = runCatching {
-        val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", file)
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    /**
+     * Ouvre la page de téléchargement dans le navigateur : c'est lui qui récupère l'APK
+     * et Android qui l'installe. L'application n'installe plus rien elle-même, ce qui lui
+     * évite la permission REQUEST_INSTALL_PACKAGES et le blocage « appli dangereuse ».
+     */
+    fun openDownloadPage(info: UpdateInfo): Boolean = runCatching {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(info.apkUrl)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
         true

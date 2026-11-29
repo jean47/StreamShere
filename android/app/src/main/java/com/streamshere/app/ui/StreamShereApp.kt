@@ -80,8 +80,6 @@ fun StreamShereApp() {
     val updateService = remember { UpdateService(context.applicationContext) }
     val scope = rememberCoroutineScope()
     var update by remember { mutableStateOf<UpdateInfo?>(null) }
-    var updateProgress by remember { mutableStateOf<Int?>(null) }
-    var updateError by remember { mutableStateOf<String?>(null) }
     var updateMessage by remember { mutableStateOf<String?>(null) }
     val navController = rememberNavController()
     val entry by navController.currentBackStackEntryAsState()
@@ -111,21 +109,9 @@ fun StreamShereApp() {
     update?.let { info ->
         UpdateDialog(
             info = info,
-            progress = updateProgress,
-            error = updateError,
-            onInstall = {
-                scope.launch {
-                    updateProgress = 0
-                    updateError = null
-                    val file = updateService.download(info) { updateProgress = it }
-                    updateProgress = null
-                    when {
-                        file == null -> updateError = "Téléchargement impossible. Vérifie ta connexion."
-                        !updateService.install(file) ->
-                            updateError = "Autorise les installations depuis StreamShere, puis réessaie."
-                        else -> update = null
-                    }
-                }
+            onDownload = {
+                updateService.openDownloadPage(info)
+                update = null
             },
             onDismiss = { update = null }
         )

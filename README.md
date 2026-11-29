@@ -62,14 +62,14 @@ Une communauté nouvellement créée place son créateur Propriétaire. La fiche
 - Admin, Modérateur, Bêta testeur, Streamer, Membre — attribuables aux personnes connues (membres de communautés et contacts).
 - Le rôle est enregistré localement et affiché à côté du nom dans les communautés.
 
-### Mise à jour automatique
+### Mise à jour
 
 - Au démarrage, l’application lit `android/updates/latest.json` via l’API GitHub
   (`/contents/...?ref=android-app`, jamais mise en cache), avec repli sur l’URL brute
   `raw.githubusercontent.com/jean47/StreamShere/android-app/...`
   (à basculer sur `main` une fois la branche fusionnée).
-- Si `versionCode` est supérieur à celui de l’application, une fenêtre propose d’installer la nouvelle version.
-- L’APK est téléchargé dans le dossier privé de l’application, puis confié à l’installateur Android via `FileProvider` (autorisation « installer des applications inconnues » à accorder une fois).
+- Si `versionCode` est supérieur à celui de l’application, une fenêtre propose de **télécharger** la nouvelle version : le navigateur récupère l’APK, l’utilisateur l’ouvre depuis ses téléchargements, Android installe.
+- L’application **n’installe plus rien elle-même** : elle ne demande que `INTERNET`. C’est volontaire — `REQUEST_INSTALL_PACKAGES` (installer des APK) est le signal qui déclenchait « Appli dangereuse bloquée » dans Play Protect, et une mise à jour interne est de toute façon interdite par les règles du Play Store.
 - Les données locales sont conservées par la mise à jour.
 
 Pour publier une version : incrémenter `versionCode`/`versionName` dans `android/app/build.gradle.kts`, joindre l’APK à une release GitHub, puis mettre à jour `android/updates/latest.json` (`version`, `versionCode`, `apkUrl`, `notes`).
