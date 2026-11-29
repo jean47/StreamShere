@@ -123,6 +123,17 @@ Sans ce fichier, `assembleRelease` produit un APK non signé et le build reste i
 $ANDROID_HOME/build-tools/35.0.0/apksigner verify --print-certs app/build/outputs/apk/release/app-release.apk
 ```
 
+En CI, les mêmes valeurs viennent des **secrets du dépôt** (Settings → Secrets and variables → Actions), jamais du dépôt lui-même :
+
+| Secret | Contenu |
+| --- | --- |
+| `STREAMSPHERE_KEYSTORE_BASE64` | le `.jks` encodé en base64 (une seule ligne) |
+| `STREAMSPHERE_KEYSTORE_PASSWORD` | mot de passe du magasin |
+| `STREAMSPHERE_KEY_ALIAS` | `streamshere` |
+| `STREAMSPHERE_KEY_PASSWORD` | mot de passe de la clé |
+
+Le keystore est décodé dans `build/ci-keystore.jks` au moment du build ; les secrets priment sur `keystore.properties` quand ils existent.
+
 Un changement de clé casse la mise à jour : Android refuse d’installer une APK signée autrement, il faut désinstaller (et perdre les données locales). La 0.6.0 est la première version signée avec la clé de release.
 
 Tests (formatage des compteurs, comptes et codes, communautés et rôles, comparaison de versions, démarrage de l’activité, rendu des 14 écrans) :

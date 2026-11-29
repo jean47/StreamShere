@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -6,13 +7,32 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Signature de release : keystore/keystore.properties, jamais committé.
-// Sans ce fichier, `assembleRelease` produit un APK non signé et le build reste identique.
+// Signature de release. Deux sources, dans cet ordre :
+//   1. les secrets GitHub (STREAMSPHERE_KEYSTORE_BASE64, …) pour la CI ;
+//   2. keystore/keystore.properties en local, jamais committé.
+// Sans aucune des deux, `assembleRelease` produit un APK non signé.
 val keystoreProperties = Properties().apply {
     val file = rootProject.file("keystore/keystore.properties")
     if (file.exists()) file.inputStream().use { load(it) }
 }
-val hasReleaseKey = keystoreProperties.isEmpty().not()
+
+fun signingValue(env: String, property: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProperties.getProperty(property)
+
+val ciKeystoreFile = System.getenv("STREAMSPHERE_KEYSTORE_BASE64")
+    ?.takeIf { it.isNotBlank() }
+    ?.let { encoded ->
+        rootProject.layout.buildDirectory.file("ci-keystore.jks").get().asFile.also { file ->
+            file.parentFile.mkdirs()
+            file.writeBytes(Base64.getDecoder().decode(encoded))
+        }
+    }
+
+val releaseKeystoreFile: File? = ciKeystoreFile
+    ?: keystoreProperties.getProperty("storeFile")?.let { rootProject.file(it) }?.takeIf { it.exists() }
+
+val hasReleaseKey = releaseKeystoreFile != null &&
+    signingValue("STREAMSPHERE_KEYSTORE_PASSWORD", "storePassword") != null
 
 android {
     namespace = "com.streamshere.app"
@@ -29,10 +49,10 @@ android {
     signingConfigs {
         if (hasReleaseKey) {
             create("release") {
-                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
-                storePassword = keystoreProperties.getProperty("storePassword")
-                keyAlias = keystoreProperties.getProperty("keyAlias")
-                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = releaseKeystoreFile
+                storePassword = signingValue("STREAMSPHERE_KEYSTORE_PASSWORD", "storePassword")
+                keyAlias = signingValue("STREAMSPHERE_KEY_ALIAS", "keyAlias")
+                keyPassword = signingValue("STREAMSPHERE_KEY_PASSWORD", "keyPassword")
                 enableV1Signing = true
                 enableV2Signing = true
                 enableV3Signing = true
