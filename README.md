@@ -145,6 +145,12 @@ cd android
 
 Le test `ScreenshotTest` régénère les captures dans `android/app/build/screenshots/`. Robolectric télécharge un artefact Android volumineux au premier lancement ; si Maven Central répond `429`, placer le JAR dans `~/.m2/repository` depuis un miroir.
 
+## Play Store
+
+Tout ce qui est demandé par Play Console est prêt dans `docs/play/` : fiche, politique de confidentialité, réponses « Sécurité des données », classement du contenu, visuels (icône 512, bannière 1024 × 500, cinq captures 1080 × 1920) et plan daté aligné sur le calendrier du cahier des charges. Bundle de publication : `cd android && ./gradlew :app:bundleRelease` → `android/app/build/outputs/bundle/release/app-release.aab`.
+
+Les visuels se régénèrent avec `python3 scripts/play-assets.py` ; le logo avec `python3 scripts/logo-neon.py`.
+
 ## Structure
 
 ```
