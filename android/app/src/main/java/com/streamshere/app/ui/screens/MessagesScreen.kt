@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.streamshere.app.data.Conversation
 import com.streamshere.app.data.MockData
 import com.streamshere.app.ui.StreamShereState
+import com.streamshere.app.ui.components.EmptyState
 import com.streamshere.app.ui.components.GradientAvatar
 import com.streamshere.app.ui.components.NameWithBadge
 import com.streamshere.app.ui.components.ScreenHeader
@@ -57,12 +58,16 @@ fun MessagesScreen(
             )
         }
         item { SearchPill("Rechercher une conversation…") }
-        items(MockData.conversations, key = { it.id }) { conversation ->
-            ConversationRow(
-                conversation = conversation,
-                last = state.lastMessage(conversation.id),
-                onClick = { onOpenChat(conversation.id) }
-            )
+        if (MockData.conversations.isEmpty()) {
+            item { EmptyState("Aucune conversation pour l'instant.") }
+        } else {
+            items(MockData.conversations, key = { it.id }) { conversation ->
+                ConversationRow(
+                    conversation = conversation,
+                    last = state.lastMessage(conversation.id),
+                    onClick = { onOpenChat(conversation.id) }
+                )
+            }
         }
     }
 }

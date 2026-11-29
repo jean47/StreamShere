@@ -8,8 +8,6 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -173,13 +171,7 @@ private fun StreamShereBottomBar(currentRoute: String, navController: NavHostCon
                     }
                 },
                 icon = {
-                    if (tab.route == "messages") {
-                        BadgedBox(badge = { Badge { Text("3") } }) {
-                            Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(22.dp))
-                        }
-                    } else {
-                        Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(22.dp))
-                    }
+                    Icon(tab.icon, contentDescription = tab.label, modifier = Modifier.size(22.dp))
                 },
                 label = { Text(tab.label, fontSize = 10.sp) },
                 colors = NavigationBarItemDefaults.colors(

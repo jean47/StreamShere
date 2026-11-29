@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import com.streamshere.app.data.Creator
 import com.streamshere.app.data.MockData
 import com.streamshere.app.ui.StreamShereState
+import com.streamshere.app.ui.components.EmptyState
 import com.streamshere.app.ui.components.GradientAvatar
 import com.streamshere.app.ui.components.IconCircle
 import com.streamshere.app.ui.components.PostCard
@@ -82,13 +83,15 @@ fun HomeScreen(
     ) {
         item {
             HomeHeader(
-                unread = 3,
+                unread = 0,
                 onMessages = onOpenMessages,
                 onProfile = onOpenProfile
             )
         }
         item { SearchPill("Rechercher sur StreamShere…", onClick = onOpenExplore) }
-        item { StoriesRow(state) }
+        if (MockData.stories.isNotEmpty()) {
+            item { StoriesRow(state) }
+        }
         item {
             ComposerCard(
                 avatar = state.currentUser,
@@ -100,14 +103,20 @@ fun HomeScreen(
                 }
             )
         }
-        item { TrendsRow() }
-        items(state.posts, key = { it.id }) { post ->
-            PostCard(
-                post = post,
-                liked = post.id in state.liked,
-                onLike = { state.toggleLike(post.id) },
-                onAuthorClick = onOpenProfile
-            )
+        if (MockData.trends.isNotEmpty()) {
+            item { TrendsRow() }
+        }
+        if (state.posts.isEmpty()) {
+            item { EmptyState("Aucune publication pour l'instant. Écris le premier message.") }
+        } else {
+            items(state.posts, key = { it.id }) { post ->
+                PostCard(
+                    post = post,
+                    liked = post.id in state.liked,
+                    onLike = { state.toggleLike(post.id) },
+                    onAuthorClick = onOpenProfile
+                )
+            }
         }
         item { JoinCommunityCard(onClick = onOpenCommunities) }
     }

@@ -24,12 +24,14 @@ Application Kotlin + Jetpack Compose, thème sombre noir profond / violet néon 
 Écrans livrés :
 
 - **Connexion** — e-mail, mot de passe, entrée en mode démo.
-- **Accueil (Nexus)** — stories, composeur de publication, tendances, fil d’actualité, mentions J’aime.
+- **Accueil (Nexus)** — composeur de publication et fil d’actualité, vide au premier lancement.
 - **Explorer (Explore Cyber)** — filtres, créateurs recommandés avec abonnement, catégories, tendances.
 - **Live (LiveZone Central)** — onglets En cours / À venir / Suivis, cartes de direct, lecteur et chat simulés.
-- **Messages (Connect Social)** — conversations, bulles, envoi de messages.
+- **Messages (Connect Social)** — liste de conversations, vide au premier lancement ; bulles et envoi de messages.
 - **Communautés (Galaxy Hub)** — mes communautés, communautés populaires, rejoindre ou quitter.
 - **Profil (Identity)** — bannière, statistiques, badges, publications, accès aux paramètres.
+
+L’application démarre sans contenu : aucune publication, aucune story, aucune conversation. Les écrans concernés affichent un état vide.
 
 Tout est simulé en local : pas de serveur, pas de compte réel, pas de flux vidéo. Les données de démonstration vivent dans `android/app/src/main/java/com/streamshere/app/data/MockData.kt`.
 

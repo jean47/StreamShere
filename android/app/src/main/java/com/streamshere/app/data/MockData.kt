@@ -29,77 +29,9 @@ object MockData {
 
     val creators = listOf(luna, pixel, milo, zenix, neko, dark)
 
-    val stories = listOf(luna, pixel, milo, zenix, neko, dark)
+    val stories: List<Creator> = emptyList()
 
-    val posts = listOf(
-        Post(
-            id = "p1",
-            author = luna,
-            time = "il y a 2 min",
-            text = "On se retrouve ce soir pour un live survolté ! Préparez-vous, ça va être légendaire 🔥",
-            bannerTitle = "LIVE TONIGHT",
-            bannerSubtitle = "20H00 · Multigaming",
-            likes = 1200,
-            comments = 124,
-            shares = 289
-        ),
-        Post(
-            id = "p2",
-            author = pixel,
-            time = "il y a 12 min",
-            text = "Nouveau setup terminé 🎮 Ce soir on teste le 1440p ensemble. Des pronostics sur la config ?",
-            likes = 640,
-            comments = 58,
-            shares = 41
-        ),
-        Post(
-            id = "p3",
-            author = neko,
-            time = "il y a 25 min",
-            text = "Une petite pause café ☕ avant le prochain live ! 😊💜",
-            likes = 980,
-            comments = 72,
-            shares = 12
-        ),
-        Post(
-            id = "p4",
-            author = milo,
-            time = "il y a 1 h",
-            text = "3 heures de ranked, 0 défaite. Je ne touche plus à rien aujourd'hui 😅",
-            likes = 431,
-            comments = 33,
-            shares = 8
-        ),
-        Post(
-            id = "p5",
-            author = zenix,
-            time = "il y a 2 h",
-            text = "Le clip de la finale est en ligne 🏆 Merci pour les 12 k messages, vous êtes incroyables.",
-            bannerTitle = "FINAL CLIP",
-            bannerSubtitle = "Esport · 4 min",
-            likes = 2100,
-            comments = 210,
-            shares = 340
-        ),
-        Post(
-            id = "p0",
-            author = currentUser,
-            time = "il y a 3 h",
-            text = "Premier post sur StreamShere ! Content de retrouver la communauté ici 💜",
-            likes = 312,
-            comments = 27,
-            shares = 14
-        ),
-        Post(
-            id = "p6",
-            author = currentUser,
-            time = "hier",
-            text = "Nouveau thème pour le stream, testé et approuvé. Vous en pensez quoi ?",
-            likes = 188,
-            comments = 19,
-            shares = 6
-        )
-    )
+    val posts: List<Post> = emptyList()
 
     val lives = listOf(
         LiveStream("l1", "Ranked jusqu'au top 500", luna, "Gaming", "8,6 k"),
@@ -110,44 +42,9 @@ object MockData {
         LiveStream("l6", "Questions / réponses créateurs", dark, "Talk", "—", scheduled = true)
     )
 
-    val conversations = listOf(
-        Conversation("c1", luna, "13:12", unread = 2),
-        Conversation("c2", pixel, "12:47"),
-        Conversation("c3", neko, "12:32", unread = 1),
-        Conversation("c4", zenix, "11:59"),
-        Conversation("c5", milo, "11:43"),
-        Conversation("c6", dark, "10:32")
-    )
+    val conversations: List<Conversation> = emptyList()
 
-    fun messagesFor(id: String): List<Message> = when (id) {
-        "c1" -> listOf(
-            Message("m1", "Ça va ? 😊", false, "13:10"),
-            Message("m2", "Oui et toi ?", true, "13:11"),
-            Message("m3", "Super ! Tu regardes le live ce soir ?", false, "13:12"),
-            Message("m4", "Oui bien sûr ! 🔥", true, "13:12")
-        )
-        "c2" -> listOf(
-            Message("m1", "Merci pour ton soutien ❤️", false, "12:47"),
-            Message("m2", "Avec plaisir, c'était un super live !", true, "12:48")
-        )
-        "c3" -> listOf(
-            Message("m1", "On fait un duo ? 😄", false, "12:30"),
-            Message("m2", "Carrément, ce soir après 20 h ?", true, "12:31"),
-            Message("m3", "Parfait !", false, "12:32")
-        )
-        "c4" -> listOf(
-            Message("m1", "À ce soir pour la finale !", false, "11:59"),
-            Message("m2", "Je serai là 🏆", true, "12:00")
-        )
-        "c5" -> listOf(
-            Message("m1", "Top 1 🎉", false, "11:43"),
-            Message("m2", "Énorme, bravo !", true, "11:44")
-        )
-        else -> listOf(
-            Message("m1", "Bonne journée !", false, "10:32"),
-            Message("m2", "Merci, à toi aussi ☀️", true, "10:33")
-        )
-    }
+    fun messagesFor(id: String): List<Message> = emptyList()
 
     val communities = listOf(
         Community("k1", "StreamShere France", "124 k membres", "24 en ligne", listOf(Color(0xFF8B5CF6), Color(0xFF22D3EE))),
@@ -168,13 +65,7 @@ object MockData {
         Category("Cinéma & Séries", "980 k membres", "🎬")
     )
 
-    val trends = listOf(
-        Trend("#StreamShere", "48,7 k publications"),
-        Trend("#Gaming", "32,1 k publications"),
-        Trend("#Live", "28,9 k publications"),
-        Trend("#Communauté", "24,3 k publications"),
-        Trend("#Technologie", "20,7 k publications")
-    )
+    val trends: List<Trend> = emptyList()
 
     val badges = listOf(
         "Top Créateur" to "👑",
