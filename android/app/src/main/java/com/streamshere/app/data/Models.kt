@@ -53,7 +53,71 @@ data class Message(
 data class Community(
     val id: String,
     val name: String,
-    val members: String,
-    val activity: String,
+    val description: String = "",
+    val members: List<CommunityMember> = emptyList(),
     val colors: List<Color> = emptyList()
+) {
+    val memberCountLabel: String
+        get() = if (members.size <= 1) "${members.size} membre" else "${members.size} membres"
+
+    fun roleOf(handle: String): CommunityRole? = members.firstOrNull { it.handle == handle }?.role
+}
+
+data class CommunityPost(
+    val id: String,
+    val authorName: String,
+    val authorHandle: String,
+    val text: String,
+    val time: String = "À l'instant"
+)
+
+/** Rôle à l'intérieur d'une communauté. */
+enum class CommunityRole(val label: String) {
+    OWNER("Propriétaire"),
+    ADMIN("Admin"),
+    MODERATOR("Modo"),
+    MEMBER("Membre");
+
+    companion object {
+        fun fromName(name: String?): CommunityRole =
+            entries.firstOrNull { it.name == name } ?: MEMBER
+    }
+}
+
+/** Rôle sur l'application entière, affiché sur les profils. */
+enum class AppRole(val label: String) {
+    FOUNDER("Fondateur de StreamShere"),
+    ADMIN("Admin"),
+    MODERATOR("Modérateur"),
+    BETA_TESTER("Bêta testeur"),
+    STREAMER("Streamer"),
+    MEMBER("Membre");
+
+    val assignable: Boolean
+        get() = this != FOUNDER
+
+    companion object {
+        fun fromName(name: String?): AppRole =
+            entries.firstOrNull { it.name == name } ?: MEMBER
+
+        /** Rôles que le fondateur peut attribuer aux autres membres. */
+        val assignableRoles: List<AppRole> = entries.filter { it.assignable }
+    }
+}
+
+data class CommunityMember(
+    val id: String,
+    val name: String,
+    val handle: String,
+    val role: CommunityRole,
+    val appRole: AppRole = AppRole.MEMBER
+) {
+    val initials: String
+        get() = name.trim().take(1).uppercase().ifBlank { "S" }
+}
+
+data class Person(
+    val name: String,
+    val handle: String,
+    val appRole: AppRole
 )

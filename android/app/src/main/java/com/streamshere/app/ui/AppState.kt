@@ -6,7 +6,12 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import com.streamshere.app.data.AppRole
 import com.streamshere.app.data.Community
+import com.streamshere.app.data.CommunityMember
+import com.streamshere.app.data.CommunityPost
+import com.streamshere.app.data.CommunityRole
+import com.streamshere.app.data.Person
 import com.streamshere.app.data.Conversation
 import com.streamshere.app.data.Creator
 import com.streamshere.app.data.LiveStream
@@ -15,6 +20,8 @@ import com.streamshere.app.data.Message
 import com.streamshere.app.data.Post
 import com.streamshere.app.data.Store
 import com.streamshere.app.data.StoredCommunity
+import com.streamshere.app.data.StoredCommunityPost
+import com.streamshere.app.data.StoredMember
 import com.streamshere.app.data.StoredConversation
 import com.streamshere.app.data.StoredLive
 import com.streamshere.app.data.StoredMessage
@@ -43,6 +50,8 @@ class StreamShereState(val store: Store = MemoryStore()) {
     val messages = mutableStateMapOf<String, List<Message>>()
     val liked = mutableStateListOf<String>()
     val joined = mutableStateListOf<String>()
+    val appRoles = mutableStateMapOf<String, AppRole>()
+    val communityMessages = mutableStateMapOf<String, List<CommunityPost>>()
 
     var notificationsEnabled by mutableStateOf(store.flag("notifications", true))
     var activityVisible by mutableStateOf(store.flag("activity", true))
@@ -67,8 +76,14 @@ class StreamShereState(val store: Store = MemoryStore()) {
         posts.addAll(store.posts().map { it.toPost(currentUser) })
         conversations.clear()
         conversations.addAll(store.conversations().map { it.toConversation() })
+        appRoles.clear()
+        store.appRoles().forEach { (memberHandle, role) -> appRoles[memberHandle] = AppRole.fromName(role) }
         communities.clear()
         communities.addAll(store.communities().map { it.toCommunity() })
+        communityMessages.clear()
+        store.communities().forEach { community ->
+            communityMessages[community.id] = store.communityPosts(community.id).map { it.toCommunityPost() }
+        }
         joined.clear()
         joined.addAll(store.communities().filter { it.joined }.map { it.id })
         lives.clear()
@@ -84,7 +99,7 @@ class StreamShereState(val store: Store = MemoryStore()) {
         posts.add(
             0,
             Post(
-                id = "p-${System.currentTimeMillis()}",
+                id = newId("p"),
                 author = currentUser,
                 time = "À l'instant",
                 text = text.trim(),
@@ -144,7 +159,7 @@ class StreamShereState(val store: Store = MemoryStore()) {
     fun createConversation(contactName: String, contactHandle: String) {
         val cleanName = contactName.trim().ifBlank { "Contact" }
         val cleanHandle = "@" + contactHandle.trim().removePrefix("@").ifBlank { "contact" }
-        val id = "c-${System.currentTimeMillis()}"
+        val id = newId("c")
         conversations.add(
             0,
             Conversation(
@@ -160,7 +175,7 @@ class StreamShereState(val store: Store = MemoryStore()) {
     fun send(conversationId: String, text: String) {
         if (text.isBlank()) return
         val updated = messages[conversationId].orEmpty() + Message(
-            id = "m-${System.currentTimeMillis()}",
+            id = newId("m"),
             text = text.trim(),
             mine = true,
             time = "maintenant"
@@ -183,15 +198,183 @@ class StreamShereState(val store: Store = MemoryStore()) {
     fun createCommunity(communityName: String) {
         val cleanName = communityName.trim()
         if (cleanName.isBlank()) return
-        val id = "k-${System.currentTimeMillis()}"
-        communities.add(0, Community(id, cleanName, "1 membre", "à l'instant", colorsFor(cleanName)))
+        val id = newId("k")
+        val owner = CommunityMember("me", name, handle, CommunityRole.OWNER, appRoleOf(handle))
+        communities.add(
+            0,
+            Community(
+                id = id,
+                name = cleanName,
+                description = "Communauté créée par $name.",
+                members = listOf(owner),
+                colors = colorsFor(cleanName)
+            )
+        )
         joined.add(id)
+        communityMessages[id] = emptyList()
         persistCommunities()
     }
 
     fun toggleJoin(communityId: String) {
-        if (!joined.remove(communityId)) joined.add(communityId)
+        val index = communities.indexOfFirst { it.id == communityId }
+        if (index < 0) return
+        val community = communities[index]
+        if (community.roleOf(handle) == CommunityRole.OWNER) return
+        if (joined.contains(communityId)) {
+            communities[index] = community.copy(members = community.members.filterNot { it.handle == handle })
+            joined.remove(communityId)
+        } else {
+            val me = CommunityMember("me", name, handle, CommunityRole.MEMBER, appRoleOf(handle))
+            communities[index] = community.copy(members = community.members + me)
+            joined.add(communityId)
+        }
         persistCommunities()
+    }
+
+    fun communityById(communityId: String): Community? =
+        communities.firstOrNull { it.id == communityId }
+
+    fun addCommunityMember(communityId: String, memberName: String, memberHandle: String): Boolean {
+        val index = communities.indexOfFirst { it.id == communityId }
+        if (index < 0) return false
+        val cleanName = memberName.trim()
+        if (cleanName.length < 2) return false
+        val cleanHandle = normalizeHandle(memberHandle, cleanName)
+        val community = communities[index]
+        if (community.members.any { it.handle == cleanHandle }) return false
+        val member = CommunityMember(
+            id = newId("m"),
+            name = cleanName,
+            handle = cleanHandle,
+            role = CommunityRole.MEMBER,
+            appRole = appRoleOf(cleanHandle)
+        )
+        communities[index] = community.copy(members = community.members + member)
+        persistCommunities()
+        return true
+    }
+
+    fun removeCommunityMember(communityId: String, memberId: String) {
+        val index = communities.indexOfFirst { it.id == communityId }
+        if (index < 0) return
+        val community = communities[index]
+        val role = community.roleOf(handle) ?: return
+        if (role != CommunityRole.OWNER && role != CommunityRole.ADMIN) return
+        val target = community.members.firstOrNull { it.id == memberId } ?: return
+        if (target.role == CommunityRole.OWNER) return
+        if (role == CommunityRole.ADMIN && target.role == CommunityRole.ADMIN) return
+        communities[index] = community.copy(members = community.members.filterNot { it.id == memberId })
+        persistCommunities()
+    }
+
+    fun setCommunityRole(communityId: String, memberId: String, role: CommunityRole) {
+        if (role == CommunityRole.OWNER) return
+        val index = communities.indexOfFirst { it.id == communityId }
+        if (index < 0) return
+        val community = communities[index]
+        if (community.roleOf(handle) != CommunityRole.OWNER) return
+        val target = community.members.firstOrNull { it.id == memberId } ?: return
+        if (target.role == CommunityRole.OWNER) return
+        communities[index] = community.copy(
+            members = community.members.map { if (it.id == memberId) it.copy(role = role) else it }
+        )
+        persistCommunities()
+    }
+
+    fun transferOwnership(communityId: String, memberId: String) {
+        val index = communities.indexOfFirst { it.id == communityId }
+        if (index < 0) return
+        val community = communities[index]
+        if (community.roleOf(handle) != CommunityRole.OWNER) return
+        val target = community.members.firstOrNull { it.id == memberId } ?: return
+        if (target.handle == handle) return
+        communities[index] = community.copy(
+            members = community.members.map { member ->
+                when {
+                    member.id == target.id -> member.copy(role = CommunityRole.OWNER)
+                    member.handle == handle -> member.copy(role = CommunityRole.ADMIN)
+                    else -> member
+                }
+            }
+        )
+        persistCommunities()
+    }
+
+    fun deleteCommunity(communityId: String) {
+        val index = communities.indexOfFirst { it.id == communityId }
+        if (index < 0) return
+        if (communities[index].roleOf(handle) != CommunityRole.OWNER) return
+        communities.removeAt(index)
+        joined.remove(communityId)
+        communityMessages.remove(communityId)
+        store.saveCommunityPosts(communityId, emptyList())
+        persistCommunities()
+    }
+
+    fun communityPosts(communityId: String): List<CommunityPost> =
+        communityMessages[communityId].orEmpty()
+
+    fun postToCommunity(communityId: String, text: String) {
+        val cleanText = text.trim()
+        if (cleanText.isBlank()) return
+        val community = communities.firstOrNull { it.id == communityId } ?: return
+        if (community.roleOf(handle) == null) return
+        val post = CommunityPost(
+            id = newId("cp"),
+            authorName = name,
+            authorHandle = handle,
+            text = cleanText
+        )
+        val updated = communityMessages[communityId].orEmpty() + post
+        communityMessages[communityId] = updated
+        store.saveCommunityPosts(
+            communityId,
+            updated.map { StoredCommunityPost(it.id, it.authorName, it.authorHandle, it.text, it.time) }
+        )
+    }
+
+    fun appRoleOf(memberHandle: String): AppRole =
+        if (memberHandle == handle) AppRole.FOUNDER else appRoles[memberHandle] ?: AppRole.MEMBER
+
+    fun setAppRole(memberHandle: String, role: AppRole) {
+        if (memberHandle == handle || role == AppRole.FOUNDER) return
+        appRoles[memberHandle] = role
+        store.saveAppRoles(appRoles.mapValues { it.value.name })
+        val updated = communities.map { community ->
+            community.copy(
+                members = community.members.map { member ->
+                    if (member.handle == memberHandle) member.copy(appRole = role) else member
+                }
+            )
+        }
+        communities.clear()
+        communities.addAll(updated)
+        persistCommunities()
+    }
+
+    fun knownPeople(): List<Person> {
+        val people = mutableMapOf<String, Person>()
+        communities.forEach { community ->
+            community.members.filterNot { it.handle == handle }.forEach { member ->
+                people[member.handle] = Person(member.name, member.handle, appRoleOf(member.handle))
+            }
+        }
+        conversations.forEach { conversation ->
+            val contact = conversation.creator
+            if (contact.handle != handle) {
+                people[contact.handle] = Person(contact.name, contact.handle, appRoleOf(contact.handle))
+            }
+        }
+        return people.values.sortedBy { it.name.lowercase() }
+    }
+
+    private var idCounter = 0
+
+    private fun newId(prefix: String): String = "$prefix-${System.currentTimeMillis()}-${idCounter++}"
+
+    private fun normalizeHandle(raw: String, fallbackName: String): String {
+        val cleaned = raw.trim().removePrefix("@").replace(" ", "").lowercase()
+        return if (cleaned.isBlank()) "@" + fallbackName.trim().lowercase().replace(" ", "") else "@$cleaned"
     }
 
     fun scheduleLive(title: String, category: String) {
@@ -200,7 +383,7 @@ class StreamShereState(val store: Store = MemoryStore()) {
         lives.add(
             0,
             LiveStream(
-                id = "l-${System.currentTimeMillis()}",
+                id = newId("l"),
                 title = cleanTitle,
                 creator = currentUser,
                 category = category.trim().ifBlank { "Gaming" },
@@ -251,8 +434,14 @@ class StreamShereState(val store: Store = MemoryStore()) {
 
     private fun persistCommunities() {
         store.saveCommunities(
-            communities.map {
-                StoredCommunity(it.id, it.name, it.members, it.activity, it.id in joined)
+            communities.map { community ->
+                StoredCommunity(
+                    id = community.id,
+                    name = community.name,
+                    description = community.description,
+                    members = community.members.map { StoredMember(it.id, it.name, it.handle, it.role.name) },
+                    joined = community.id in joined
+                )
             }
         )
     }
@@ -284,9 +473,26 @@ class StreamShereState(val store: Store = MemoryStore()) {
     private fun StoredCommunity.toCommunity() = Community(
         id = id,
         name = name,
-        members = members,
-        activity = activity,
+        description = description,
+        members = members.map { member ->
+            CommunityMember(
+                id = member.id,
+                name = member.name,
+                handle = member.handle,
+                role = CommunityRole.fromName(member.role),
+                appRole = if (member.handle == handle) AppRole.FOUNDER
+                else appRoles[member.handle] ?: AppRole.MEMBER
+            )
+        },
         colors = colorsFor(name)
+    )
+
+    private fun StoredCommunityPost.toCommunityPost() = CommunityPost(
+        id = id,
+        authorName = authorName,
+        authorHandle = authorHandle,
+        text = text,
+        time = time
     )
 
     private fun StoredLive.toLive(creator: Creator) = LiveStream(

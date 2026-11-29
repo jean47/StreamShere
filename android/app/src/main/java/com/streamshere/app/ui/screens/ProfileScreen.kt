@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamshere.app.data.Post
 import com.streamshere.app.ui.StreamShereState
+import com.streamshere.app.ui.components.AppRoleBadge
 import com.streamshere.app.ui.components.GradientAvatar
 import com.streamshere.app.ui.components.GuideCard
 import com.streamshere.app.ui.components.IconCircle
@@ -110,6 +111,8 @@ fun ProfileScreen(
                     Column(Modifier.weight(1f)) {
                         NameWithBadge(user, style = MaterialTheme.typography.titleLarge)
                         Text(user.handle, color = TextMuted, fontSize = 12.sp)
+                        Spacer(Modifier.height(6.dp))
+                        AppRoleBadge(state.appRoleOf(state.handle))
                     }
                 }
                 Spacer(Modifier.height(10.dp))

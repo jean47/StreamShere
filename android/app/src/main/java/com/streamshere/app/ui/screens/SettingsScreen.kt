@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.streamshere.app.BuildConfig
+import com.streamshere.app.data.AppRole
 import com.streamshere.app.ui.StreamShereState
 import com.streamshere.app.ui.components.IconCircle
 import com.streamshere.app.ui.theme.LiveRed
@@ -45,6 +47,7 @@ fun SettingsScreen(
     onCheckUpdate: () -> Unit,
     updateMessage: String?,
     onTutorial: () -> Unit,
+    onOpenRoles: () -> Unit,
     onLogout: () -> Unit
 ) {
     Column(
@@ -96,6 +99,13 @@ fun SettingsScreen(
                 subtitle = "Revoir les écrans de présentation",
                 onClick = onTutorial
             )
+            if (state.appRoleOf(state.handle) == AppRole.FOUNDER) {
+                SettingsAction(
+                    title = "Rôles de l'application",
+                    subtitle = "Attribuer les rôles Admin, Modérateur, Bêta testeur, Streamer",
+                    onClick = onOpenRoles
+                )
+            }
             SettingsInfo("Langue", "Français")
             SettingsInfo("Confidentialité", "Tes données restent sur ce téléphone")
             SettingsInfo("Aide", "FAQ et support")
@@ -115,7 +125,7 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "StreamShere 0.1.0 — données locales",
+                "StreamShere ${BuildConfig.VERSION_NAME} — données locales",
                 color = TextMuted,
                 fontSize = 10.sp,
                 textAlign = TextAlign.Center,

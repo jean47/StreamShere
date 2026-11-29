@@ -1,6 +1,6 @@
 {
-  "version": "0.3.0",
-  "versionCode": 3,
-  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.3.0/StreamShere-0.3.0-debug.apk",
-  "notes": "Menu des publications (modifier, supprimer) et compteur de partages fiabilisé."
+  "version": "0.4.0",
+  "versionCode": 4,
+  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.4.0/StreamShere-0.4.0-debug.apk",
+  "notes": "Communautés interactives avec rôles (propriétaire, admin, modo, membre) et rôles d’application."
 }

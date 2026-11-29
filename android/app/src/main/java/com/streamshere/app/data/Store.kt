@@ -30,12 +30,27 @@ data class StoredMessage(
     val time: String
 )
 
+data class StoredMember(
+    val id: String,
+    val name: String,
+    val handle: String,
+    val role: String
+)
+
 data class StoredCommunity(
     val id: String,
     val name: String,
-    val members: String,
-    val activity: String,
+    val description: String,
+    val members: List<StoredMember>,
     val joined: Boolean
+)
+
+data class StoredCommunityPost(
+    val id: String,
+    val authorName: String,
+    val authorHandle: String,
+    val text: String,
+    val time: String
 )
 
 data class StoredLive(
@@ -64,6 +79,12 @@ interface Store {
     fun communities(): List<StoredCommunity>
     fun saveCommunities(list: List<StoredCommunity>)
 
+    fun appRoles(): Map<String, String>
+    fun saveAppRoles(roles: Map<String, String>)
+
+    fun communityPosts(communityId: String): List<StoredCommunityPost>
+    fun saveCommunityPosts(communityId: String, list: List<StoredCommunityPost>)
+
     fun lives(): List<StoredLive>
     fun saveLives(list: List<StoredLive>)
 
@@ -82,6 +103,8 @@ class MemoryStore : Store {
     private var storedCommunities: List<StoredCommunity> = emptyList()
     private var storedLives: List<StoredLive> = emptyList()
     private val flags = mutableMapOf<String, Boolean>()
+    private var storedAppRoles: Map<String, String> = emptyMap()
+    private val storedCommunityPosts = mutableMapOf<String, List<StoredCommunityPost>>()
 
     override fun posts() = storedPosts
     override fun savePosts(list: List<StoredPost>) {
@@ -101,6 +124,18 @@ class MemoryStore : Store {
     override fun communities() = storedCommunities
     override fun saveCommunities(list: List<StoredCommunity>) {
         storedCommunities = list
+    }
+
+    override fun communityPosts(communityId: String) =
+        storedCommunityPosts[communityId].orEmpty()
+
+    override fun saveCommunityPosts(communityId: String, list: List<StoredCommunityPost>) {
+        storedCommunityPosts[communityId] = list
+    }
+
+    override fun appRoles() = storedAppRoles
+    override fun saveAppRoles(roles: Map<String, String>) {
+        storedAppRoles = roles
     }
 
     override fun lives() = storedLives
@@ -223,11 +258,20 @@ class PrefsStore(context: Context) : Store {
         val array = JSONArray(prefs.getString("communities", "[]"))
         return (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
+            val membersArray = JSONArray(item.optString("members", "[]"))
             StoredCommunity(
                 id = item.getString("id"),
                 name = item.optString("name"),
-                members = item.optString("members"),
-                activity = item.optString("activity"),
+                description = item.optString("description"),
+                members = (0 until membersArray.length()).map { memberIndex ->
+                    val member = membersArray.getJSONObject(memberIndex)
+                    StoredMember(
+                        id = member.optString("id"),
+                        name = member.optString("name"),
+                        handle = member.optString("handle"),
+                        role = member.optString("role")
+                    )
+                },
                 joined = item.optBoolean("joined")
             )
         }
@@ -236,16 +280,66 @@ class PrefsStore(context: Context) : Store {
     override fun saveCommunities(list: List<StoredCommunity>) {
         val array = JSONArray()
         list.forEach { community ->
+            val members = JSONArray()
+            community.members.forEach { member ->
+                members.put(
+                    JSONObject()
+                        .put("id", member.id)
+                        .put("name", member.name)
+                        .put("handle", member.handle)
+                        .put("role", member.role)
+                )
+            }
             array.put(
                 JSONObject()
                     .put("id", community.id)
                     .put("name", community.name)
-                    .put("members", community.members)
-                    .put("activity", community.activity)
+                    .put("description", community.description)
+                    .put("members", members)
                     .put("joined", community.joined)
             )
         }
         prefs.edit().putString("communities", array.toString()).apply()
+    }
+
+    override fun communityPosts(communityId: String): List<StoredCommunityPost> {
+        val array = JSONArray(prefs.getString("community_posts_$communityId", "[]"))
+        return (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            StoredCommunityPost(
+                id = item.getString("id"),
+                authorName = item.optString("authorName"),
+                authorHandle = item.optString("authorHandle"),
+                text = item.optString("text"),
+                time = item.optString("time")
+            )
+        }
+    }
+
+    override fun saveCommunityPosts(communityId: String, list: List<StoredCommunityPost>) {
+        val array = JSONArray()
+        list.forEach { post ->
+            array.put(
+                JSONObject()
+                    .put("id", post.id)
+                    .put("authorName", post.authorName)
+                    .put("authorHandle", post.authorHandle)
+                    .put("text", post.text)
+                    .put("time", post.time)
+            )
+        }
+        prefs.edit().putString("community_posts_$communityId", array.toString()).apply()
+    }
+
+    override fun appRoles(): Map<String, String> {
+        val json = JSONObject(prefs.getString("app_roles", "{}"))
+        return json.keys().asSequence().associateWith { json.optString(it) }
+    }
+
+    override fun saveAppRoles(roles: Map<String, String>) {
+        val json = JSONObject()
+        roles.forEach { (handle, role) -> json.put(handle, role) }
+        prefs.edit().putString("app_roles", json.toString()).apply()
     }
 
     override fun lives(): List<StoredLive> {

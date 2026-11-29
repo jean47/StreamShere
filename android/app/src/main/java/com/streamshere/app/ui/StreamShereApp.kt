@@ -40,7 +40,9 @@ import com.streamshere.app.update.UpdateInfo
 import com.streamshere.app.update.UpdateService
 import com.streamshere.app.ui.components.UpdateDialog
 import com.streamshere.app.ui.screens.ChatScreen
+import com.streamshere.app.ui.screens.AppRolesScreen
 import com.streamshere.app.ui.screens.CommunitiesScreen
+import com.streamshere.app.ui.screens.CommunityDetailScreen
 import com.streamshere.app.ui.screens.EditProfileScreen
 import com.streamshere.app.ui.screens.ExploreScreen
 import com.streamshere.app.ui.screens.HomeScreen
@@ -233,7 +235,24 @@ fun StreamShereApp() {
                 )
             }
             composable("communities") {
-                CommunitiesScreen(state, onOpenProfile = { navController.navigate("profile") })
+                CommunitiesScreen(
+                    state = state,
+                    onOpenProfile = { navController.navigate("profile") },
+                    onOpenCommunity = { id -> navController.navigate("community/$id") }
+                )
+            }
+            composable("community/{id}") { backStackEntry ->
+                val id = backStackEntry.arguments?.getString("id")
+                if (id != null) {
+                    CommunityDetailScreen(
+                        state = state,
+                        communityId = id,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+            }
+            composable("roles") {
+                AppRolesScreen(state = state, onBack = { navController.popBackStack() })
             }
             composable("profile") {
                 ProfileScreen(
@@ -263,6 +282,7 @@ fun StreamShereApp() {
                     },
                     updateMessage = updateMessage,
                     onTutorial = { navController.navigate("onboarding") },
+                    onOpenRoles = { navController.navigate("roles") },
                     onLogout = {
                         auth.signOut()
                         navController.navigate("login") {

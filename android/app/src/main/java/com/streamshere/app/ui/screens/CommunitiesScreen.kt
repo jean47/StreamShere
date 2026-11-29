@@ -1,6 +1,7 @@
 package com.streamshere.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,7 +37,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamshere.app.data.Community
+import com.streamshere.app.data.CommunityRole
 import com.streamshere.app.ui.StreamShereState
+import com.streamshere.app.ui.components.CommunityRoleChip
 import com.streamshere.app.ui.components.GuideCard
 import com.streamshere.app.ui.components.ScreenHeader
 import com.streamshere.app.ui.components.SectionHeader
@@ -48,7 +51,11 @@ import com.streamshere.app.ui.theme.TextMuted
 import com.streamshere.app.ui.theme.TextPrimary
 
 @Composable
-fun CommunitiesScreen(state: StreamShereState, onOpenProfile: () -> Unit) {
+fun CommunitiesScreen(
+    state: StreamShereState,
+    onOpenProfile: () -> Unit,
+    onOpenCommunity: (String) -> Unit
+) {
     var createDialog by remember { mutableStateOf(false) }
     val mine = state.communities.filter { it.id in state.joined }
     val others = state.communities.filter { it.id !in state.joined }
@@ -100,6 +107,8 @@ fun CommunitiesScreen(state: StreamShereState, onOpenProfile: () -> Unit) {
                 CommunityRow(
                     community = community,
                     joined = true,
+                    myRole = community.roleOf(state.handle),
+                    onOpen = { onOpenCommunity(community.id) },
                     onToggle = { state.toggleJoin(community.id) }
                 )
             }
@@ -119,6 +128,8 @@ fun CommunitiesScreen(state: StreamShereState, onOpenProfile: () -> Unit) {
                 CommunityRow(
                     community = community,
                     joined = false,
+                    myRole = null,
+                    onOpen = { onOpenCommunity(community.id) },
                     onToggle = { state.toggleJoin(community.id) }
                 )
             }
@@ -129,18 +140,27 @@ fun CommunitiesScreen(state: StreamShereState, onOpenProfile: () -> Unit) {
         CreateCommunityDialog(
             onDismiss = { createDialog = false },
             onConfirm = { name ->
+                val before = state.communities.map { it.id }.toSet()
                 state.createCommunity(name)
                 createDialog = false
+                state.communities.firstOrNull { it.id !in before }?.let { onOpenCommunity(it.id) }
             }
         )
     }
 }
 
 @Composable
-private fun CommunityRow(community: Community, joined: Boolean, onToggle: () -> Unit) {
+private fun CommunityRow(
+    community: Community,
+    joined: Boolean,
+    myRole: CommunityRole?,
+    onOpen: () -> Unit,
+    onToggle: () -> Unit
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onOpen)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -158,22 +178,26 @@ private fun CommunityRow(community: Community, joined: Boolean, onToggle: () -> 
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(community.name, color = TextPrimary, style = MaterialTheme.typography.titleSmall)
-            Text(
-                "${community.members} · ${community.activity}",
-                color = TextMuted,
-                fontSize = 11.sp
-            )
+            Text(community.memberCountLabel, color = TextMuted, fontSize = 11.sp)
+            if (myRole != null) {
+                Spacer(Modifier.height(4.dp))
+                CommunityRoleChip(myRole)
+            }
         }
-        Button(
-            onClick = onToggle,
-            shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = if (joined) SurfaceElevated else NeonViolet,
-                contentColor = if (joined) TextPrimary else Color.White
-            ),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-        ) {
-            Text(if (joined) "Quitter" else "Rejoindre", fontSize = 12.sp)
+        if (myRole == CommunityRole.OWNER) {
+            Text("Gérer", color = NeonViolet, fontSize = 12.sp)
+        } else {
+            Button(
+                onClick = onToggle,
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (joined) SurfaceElevated else NeonViolet,
+                    contentColor = if (joined) TextPrimary else Color.White
+                ),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(if (joined) "Quitter" else "Rejoindre", fontSize = 12.sp)
+            }
         }
     }
 }

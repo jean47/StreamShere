@@ -13,11 +13,11 @@ StreamShere est un projet **indépendant**. Aucun code StreamShere ne vit dans C
 
 | Cible | État |
 | --- | --- |
-| Android | v0.3 — application locale fonctionnelle (ce dépôt) |
+| Android | v0.4 — application locale fonctionnelle (ce dépôt) |
 | Web | non commencé |
 | iOS | non commencé |
 
-## Application Android (v0.3)
+## Application Android (v0.4)
 
 Kotlin + Jetpack Compose, thème sombre noir profond / violet néon / cyan, navigation par barre inférieure.
 
@@ -36,12 +36,31 @@ Kotlin + Jetpack Compose, thème sombre noir profond / violet néon / cyan, navi
 - **Explorer (Explore Cyber)** — recherche réelle sur les publications, conversations et communautés ; catégories cliquables qui lancent une recherche.
 - **Live (LiveZone Central)** — programmer un direct, activer un rappel, démarrer le direct, regarder et écrire dans le chat.
 - **Messages (Connect Social)** — créer une conversation, rechercher un contact, envoyer des messages, badge de non-lus.
-- **Communautés (Galaxy Hub)** — créer une communauté, la rejoindre ou la quitter.
-- **Profil (Identity)** — modifier nom, pseudo et bio, partager son profil, consulter ses publications.
+- **Communautés (Galaxy Hub)** — créer une communauté, la rejoindre ou la quitter, puis ouvrir sa fiche : membres, rôles, discussion et gestion.
+- **Profil (Identity)** — modifier nom, pseudo et bio, partager son profil, consulter ses publications et son rôle d’application (badge néon « Fondateur de StreamShere »).
 - **Réglages** — notifications et visibilité de l’activité (persistées), revoir l’introduction, rechercher une mise à jour, se déconnecter.
 - **Introduction** — 5 écrans de présentation affichés après la première connexion, rejouables depuis les réglages.
 
 Tout est enregistré **sur le téléphone** (`SharedPreferences` + JSON) : publications, conversations, messages, communautés, directs programmés, profil et préférences.
+
+### Communautés et rôles
+
+**Rôles dans une communauté**
+
+| Rôle | Ce qu'il permet |
+| --- | --- |
+| Propriétaire | Ajouter ou retirer des membres, nommer Admin/Modo/Membre, **transmettre la propriété**, **supprimer** la communauté |
+| Admin | Ajouter ou retirer des membres (sauf un Admin) |
+| Modo | Modère les membres |
+| Membre | Participe à la discussion |
+
+Une communauté nouvellement créée place son créateur Propriétaire. La fiche communauté affiche les membres, leur rôle, la discussion et les actions de gestion (menu ⋮ sur chaque membre).
+
+**Rôles d'application** (Réglages → « Rôles de l'application », réservé au fondateur)
+
+- Fondateur de StreamShere — badge **néon** (dégradé cyan/violet), non attribuable et non retirable.
+- Admin, Modérateur, Bêta testeur, Streamer, Membre — attribuables aux personnes connues (membres de communautés et contacts).
+- Le rôle est enregistré localement et affiché à côté du nom dans les communautés.
 
 ### Mise à jour automatique
 
@@ -65,6 +84,7 @@ Pour publier une version : incrémenter `versionCode`/`versionName` dans `androi
 | ![Live](docs/android/04-live.jpg) | ![Messages](docs/android/05-messages.jpg) |
 | ![Communautés](docs/android/06-communautes.jpg) | ![Profil](docs/android/07-profil.jpg) |
 | ![Édition du profil](docs/android/08-profil-edition.jpg) | ![Réglages](docs/android/09-reglages.jpg) |
+| ![Communauté](docs/android/10-communaute.jpg) | ![Rôles](docs/android/11-roles.jpg) |
 
 ### Construire l’APK
 
@@ -76,7 +96,7 @@ cd android
 # APK : android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Tests (formatage des compteurs, comptes et codes, comparaison de versions, démarrage de l’activité, rendu des 12 écrans) :
+Tests (formatage des compteurs, comptes et codes, communautés et rôles, comparaison de versions, démarrage de l’activité, rendu des 14 écrans) :
 
 ```bash
 cd android

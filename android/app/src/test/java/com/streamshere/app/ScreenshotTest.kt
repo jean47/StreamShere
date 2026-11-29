@@ -8,7 +8,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.streamshere.app.ui.StreamShereState
+import com.streamshere.app.data.AppRole
+import com.streamshere.app.data.CommunityRole
+import com.streamshere.app.ui.screens.AppRolesScreen
 import com.streamshere.app.ui.screens.CommunitiesScreen
+import com.streamshere.app.ui.screens.CommunityDetailScreen
 import com.streamshere.app.ui.screens.EditProfileScreen
 import com.streamshere.app.ui.screens.ExploreScreen
 import com.streamshere.app.ui.screens.HomeScreen
@@ -100,7 +104,36 @@ class ScreenshotTest {
     fun messages() = capture("05-messages") { MessagesScreen(StreamShereState(), {}, {}) }
 
     @Test
-    fun communities() = capture("06-communautes") { CommunitiesScreen(StreamShereState(), {}) }
+    fun communities() = capture("06-communautes") {
+        val state = StreamShereState().apply { createCommunity("Bêta testeur") }
+        CommunitiesScreen(state, {}, {})
+    }
+
+    @Test
+    fun communityDetail() = capture("10-communaute") {
+        val state = StreamShereState().apply {
+            createCommunity("Bêta testeur")
+            val id = communities.first().id
+            addCommunityMember(id, "Nora", "@nora")
+            addCommunityMember(id, "Théo", "@theo")
+            setCommunityRole(id, communities.first().members[1].id, CommunityRole.ADMIN)
+            postToCommunity(id, "Premier direct demain 21 h, qui sera là ?")
+        }
+        CommunityDetailScreen(state, state.communities.first().id, {})
+    }
+
+    @Test
+    fun appRoles() = capture("11-roles") {
+        val state = StreamShereState().apply {
+            createCommunity("Bêta testeur")
+            val id = communities.first().id
+            addCommunityMember(id, "Nora", "@nora")
+            addCommunityMember(id, "Théo", "@theo")
+            setAppRole("@nora", AppRole.ADMIN)
+            setAppRole("@theo", AppRole.BETA_TESTER)
+        }
+        AppRolesScreen(state, {})
+    }
 
     @Test
     fun profile() = capture("07-profil") { ProfileScreen(StreamShereState(), {}, {}, {}) }
@@ -109,5 +142,7 @@ class ScreenshotTest {
     fun editProfile() = capture("08-profil-edition") { EditProfileScreen(StreamShereState(), {}) }
 
     @Test
-    fun settings() = capture("09-reglages") { SettingsScreen(StreamShereState(), {}, {}, null, {}, {}) }
+    fun settings() = capture("09-reglages") {
+        SettingsScreen(StreamShereState(), {}, {}, null, {}, {}, {})
+    }
 }

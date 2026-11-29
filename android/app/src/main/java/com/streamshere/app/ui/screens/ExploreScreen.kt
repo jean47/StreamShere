@@ -173,7 +173,7 @@ fun ExploreScreen(state: StreamShereState, onOpenProfile: () -> Unit) {
             items(communities, key = { "comm-${it.id}" }) { community ->
                 ResultRow(
                     title = community.name,
-                    subtitle = "${community.members} · ${community.activity}",
+                    subtitle = community.memberCountLabel,
                     badge = "Communauté"
                 )
             }
