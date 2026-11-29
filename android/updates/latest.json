@@ -1,6 +1,6 @@
 {
-  "version": "0.4.0",
-  "versionCode": 4,
-  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.4.0/StreamShere-0.4.0-debug.apk",
-  "notes": "Communautés interactives avec rôles (propriétaire, admin, modo, membre) et rôles d’application."
+  "version": "0.4.1",
+  "versionCode": 5,
+  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.4.1/StreamShere-0.4.1-debug.apk",
+  "notes": "Correctif : démarrage impossible après la mise à jour 0.4.0 quand des communautés existaient déjà (données de la 0.3 converties automatiquement)."
 }

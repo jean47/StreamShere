@@ -166,7 +166,8 @@ class PrefsStore(context: Context) : Store {
         set(value) = prefs.edit().putString("user_bio", value).apply()
 
     override fun posts(): List<StoredPost> {
-        val array = JSONArray(prefs.getString("posts", "[]"))
+        val array = runCatching { JSONArray(prefs.getString("posts", "[]")) }.getOrNull()
+            ?: return emptyList()
         return (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
             StoredPost(
@@ -199,7 +200,8 @@ class PrefsStore(context: Context) : Store {
     }
 
     override fun conversations(): List<StoredConversation> {
-        val array = JSONArray(prefs.getString("conversations", "[]"))
+        val array = runCatching { JSONArray(prefs.getString("conversations", "[]")) }.getOrNull()
+            ?: return emptyList()
         return (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
             StoredConversation(
@@ -228,7 +230,8 @@ class PrefsStore(context: Context) : Store {
     }
 
     override fun messages(conversationId: String): List<StoredMessage> {
-        val array = JSONArray(prefs.getString("messages_$conversationId", "[]"))
+        val array = runCatching { JSONArray(prefs.getString("messages_$conversationId", "[]")) }
+            .getOrNull() ?: return emptyList()
         return (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
             StoredMessage(
@@ -255,25 +258,42 @@ class PrefsStore(context: Context) : Store {
     }
 
     override fun communities(): List<StoredCommunity> {
-        val array = JSONArray(prefs.getString("communities", "[]"))
-        return (0 until array.length()).map { index ->
-            val item = array.getJSONObject(index)
-            val membersArray = JSONArray(item.optString("members", "[]"))
-            StoredCommunity(
-                id = item.getString("id"),
-                name = item.optString("name"),
-                description = item.optString("description"),
-                members = (0 until membersArray.length()).map { memberIndex ->
-                    val member = membersArray.getJSONObject(memberIndex)
+        val array = runCatching { JSONArray(prefs.getString("communities", "[]")) }.getOrNull()
+            ?: return emptyList()
+        return (0 until array.length()).mapNotNull { index ->
+            runCatching {
+                val item = array.getJSONObject(index)
+                val joined = item.optBoolean("joined")
+                StoredCommunity(
+                    id = item.getString("id"),
+                    name = item.optString("name"),
+                    description = item.optString("description"),
+                    members = readMembers(item.opt("members"), joined),
+                    joined = joined
+                )
+            }.getOrNull()
+        }
+    }
+
+    /** Les versions 0.1 à 0.3 stockaient le nombre de membres en texte libre. */
+    private fun readMembers(raw: Any?, joined: Boolean): List<StoredMember> {
+        if (raw is JSONArray) {
+            return (0 until raw.length()).mapNotNull { index ->
+                runCatching {
+                    val member = raw.getJSONObject(index)
                     StoredMember(
-                        id = member.optString("id"),
+                        id = member.optString("id").ifBlank { "m-$index" },
                         name = member.optString("name"),
                         handle = member.optString("handle"),
                         role = member.optString("role")
                     )
-                },
-                joined = item.optBoolean("joined")
-            )
+                }.getOrNull()
+            }
+        }
+        return if (joined) {
+            listOf(StoredMember("me", userName, userHandle, CommunityRole.OWNER.name))
+        } else {
+            emptyList()
         }
     }
 
@@ -303,7 +323,8 @@ class PrefsStore(context: Context) : Store {
     }
 
     override fun communityPosts(communityId: String): List<StoredCommunityPost> {
-        val array = JSONArray(prefs.getString("community_posts_$communityId", "[]"))
+        val array = runCatching { JSONArray(prefs.getString("community_posts_$communityId", "[]")) }
+            .getOrNull() ?: return emptyList()
         return (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
             StoredCommunityPost(
@@ -332,7 +353,8 @@ class PrefsStore(context: Context) : Store {
     }
 
     override fun appRoles(): Map<String, String> {
-        val json = JSONObject(prefs.getString("app_roles", "{}"))
+        val json = runCatching { JSONObject(prefs.getString("app_roles", "{}")) }.getOrNull()
+            ?: return emptyMap()
         return json.keys().asSequence().associateWith { json.optString(it) }
     }
 
@@ -343,7 +365,8 @@ class PrefsStore(context: Context) : Store {
     }
 
     override fun lives(): List<StoredLive> {
-        val array = JSONArray(prefs.getString("lives", "[]"))
+        val array = runCatching { JSONArray(prefs.getString("lives", "[]")) }.getOrNull()
+            ?: return emptyList()
         return (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
             StoredLive(

@@ -72,25 +72,37 @@ class StreamShereState(val store: Store = MemoryStore()) {
     }
 
     fun reload() {
+        // Une préférence illisible ne doit jamais empêcher l'application de démarrer.
+        val storedCommunities = runCatching { store.communities() }.getOrDefault(emptyList())
         posts.clear()
-        posts.addAll(store.posts().map { it.toPost(currentUser) })
+        posts.addAll(runCatching { store.posts() }.getOrDefault(emptyList()).map { it.toPost(currentUser) })
         conversations.clear()
-        conversations.addAll(store.conversations().map { it.toConversation() })
+        conversations.addAll(
+            runCatching { store.conversations() }.getOrDefault(emptyList()).map { it.toConversation() }
+        )
         appRoles.clear()
-        store.appRoles().forEach { (memberHandle, role) -> appRoles[memberHandle] = AppRole.fromName(role) }
+        runCatching { store.appRoles() }.getOrDefault(emptyMap()).forEach { (memberHandle, role) ->
+            appRoles[memberHandle] = AppRole.fromName(role)
+        }
         communities.clear()
-        communities.addAll(store.communities().map { it.toCommunity() })
+        communities.addAll(storedCommunities.map { it.toCommunity() })
         communityMessages.clear()
-        store.communities().forEach { community ->
-            communityMessages[community.id] = store.communityPosts(community.id).map { it.toCommunityPost() }
+        storedCommunities.forEach { community ->
+            communityMessages[community.id] =
+                runCatching { store.communityPosts(community.id) }
+                    .getOrDefault(emptyList())
+                    .map { it.toCommunityPost() }
         }
         joined.clear()
-        joined.addAll(store.communities().filter { it.joined }.map { it.id })
+        joined.addAll(storedCommunities.filter { it.joined }.map { it.id })
         lives.clear()
-        lives.addAll(store.lives().map { it.toLive(currentUser) })
+        lives.addAll(runCatching { store.lives() }.getOrDefault(emptyList()).map { it.toLive(currentUser) })
         messages.clear()
         conversations.forEach { conversation ->
-            messages[conversation.id] = store.messages(conversation.id).map { it.toMessage() }
+            messages[conversation.id] =
+                runCatching { store.messages(conversation.id) }
+                    .getOrDefault(emptyList())
+                    .map { it.toMessage() }
         }
     }
 
