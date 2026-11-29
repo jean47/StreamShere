@@ -1,6 +1,6 @@
 package com.streamshere.app.billing
 
-enum class InvoiceStatus { PAID, FAILED, REFUNDED, PARTIALLY_REFUNDED }
+enum class InvoiceStatus { PAID, FAILED, REFUNDED, PARTIALLY_REFUNDED, SIMULATED }
 
 /**
  * Facture d'un abonnement créateur. Elle conserve séparément les huit montants
@@ -45,7 +45,8 @@ data class Invoice(
             grade: Grade,
             settings: BundleSettings,
             now: Long,
-            fees: Money = Money.ZERO
+            fees: Money = Money.ZERO,
+            status: InvoiceStatus = InvoiceStatus.PAID
         ): Invoice {
             val reference = subscription.tier.monthly
             val discount = DiscountEngine.discountFor(subscription.tier, grade, settings, now)
@@ -64,7 +65,7 @@ data class Invoice(
                 discountCost = discount,
                 fees = fees,
                 taxes = Money.ZERO,
-                status = InvoiceStatus.PAID,
+                status = status,
                 paidAt = now
             )
         }

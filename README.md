@@ -13,11 +13,11 @@ StreamShere est un projet **indépendant**. Aucun code StreamShere ne vit dans C
 
 | Cible | État |
 | --- | --- |
-| Android | v0.5 — application locale fonctionnelle (ce dépôt) |
+| Android | v0.6 — application locale fonctionnelle (ce dépôt) |
 | Web | non commencé |
 | iOS | non commencé |
 
-## Application Android (v0.5)
+## Application Android (v0.6)
 
 Kotlin + Jetpack Compose, thème sombre noir profond / violet néon / cyan, navigation par barre inférieure.
 
@@ -78,11 +78,16 @@ Pour publier une version : incrémenter `versionCode`/`versionName` dans `androi
 
 Le logo existe en trois formes, toutes issues du même rendu : `ic_launcher` (carré arrondi et dégradé cyan → violet → magenta, halo compris), `ic_launcher_round` (disque), et l'icône adaptative Android 12+ (`ic_launcher_foreground` + fond `#07060E` + variante monochrome pour les icônes thématiques). L'application utilise la même image (`drawable-nodpi/logo_neon.png`) via `StreamShereLogo`, donc l'aperçu externe et le logo interne sont identiques.
 
-### Abonnements — prochainement
+### Abonnements
 
-La rubrique **Réglages → Abonnements — Prochainement** présente les tarifs annoncés : grades Gratuit / Premium 5,99 € / Creator 9,99 €, niveaux créateur Fan 2,99 € / VIP 4,99 € / Légende 9,99 €, et la réduction Premium de 10 % (2,69 / 4,49 / 8,99 €) avec l'exemple combiné du cahier des charges (8,98 € → 8,68 €).
+Quatre écrans, tous en **lecture seule financière** : aucun paiement, aucun moyen de paiement, aucun débit.
 
-Tout est en **lecture seule** : aucun paiement, aucun moyen de paiement, aucun achat possible. Les calculs viennent du module `billing/` (Kotlin pur, 39 tests au centime) et les sept verrous de sécurité commerciale restent fermés (`BillingFlags.LOCKED`). Le plan technique est dans `docs/plan-technique-abonnements.md`.
+- **Réglages → Abonnements** : grade actuel, abonnements créateurs (prix, prochain prélèvement, résiliation individuelle), économie mensuelle, factures, moyens de paiement.
+- **Offres combinées** : grades, niveaux créateur, prix normal et prix Premium annoncé (2,69 / 4,49 / 8,99 €), exemple combiné (8,98 € → 8,68 €), et choix d'un niveau avec le nom du créateur.
+- **Réglages → Mes abonnés** (espace créateur) : abonnés actifs, revenus, versements — vide en local, puisque l'app ne voit qu'un seul téléphone.
+- **Réglages → Centre de contrôle** (fondateur uniquement) : indicateurs, activation de l'offre, taux de remise, grades et niveaux éligibles, journal d'audit.
+
+Les abonnements pris dans l'application sont **simulés** : ils sont enregistrés localement avec une facture au statut `SIMULATED`, servent à valider le parcours et les calculs, et ne déplacent pas un centime. Les calculs viennent du module `billing/` (Kotlin pur, 39 tests au centime) ; les sept verrous de sécurité commerciale restent fermés (`BillingFlags.LOCKED`). Plan technique : `docs/plan-technique-abonnements.md`.
 
 ### Captures
 

@@ -1,6 +1,6 @@
 {
-  "version": "0.5.0",
-  "versionCode": 6,
-  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.5.0/StreamShere-0.5.0-debug.apk",
-  "notes": "Logo néon (icône de lancement et logo interne) et rubrique Abonnements marquée Prochainement, avec les tarifs annoncés et les paiements toujours désactivés."
+  "version": "0.6.0",
+  "versionCode": 7,
+  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.6.0/StreamShere-0.6.0-debug.apk",
+  "notes": "Mes abonnements, offres combinées et centre de contrôle du fondateur : parcours complet en local, abonnements simulés, aucun paiement."
 }

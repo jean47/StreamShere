@@ -35,6 +35,8 @@ import androidx.navigation.compose.rememberNavController
 import com.streamshere.app.auth.AuthController
 import com.streamshere.app.BuildConfig
 import com.streamshere.app.auth.AuthRepository
+import com.streamshere.app.data.AppRole
+import com.streamshere.app.data.BillingStore
 import com.streamshere.app.data.PrefsStore
 import com.streamshere.app.update.UpdateInfo
 import com.streamshere.app.update.UpdateService
@@ -54,7 +56,10 @@ import com.streamshere.app.ui.screens.OnboardingScreen
 import com.streamshere.app.ui.screens.ProfileScreen
 import com.streamshere.app.ui.screens.RegisterScreen
 import com.streamshere.app.ui.screens.SettingsScreen
-import com.streamshere.app.ui.screens.SubscriptionsScreen
+import com.streamshere.app.ui.screens.BundleAdminScreen
+import com.streamshere.app.ui.screens.CreatorSubscribersScreen
+import com.streamshere.app.ui.screens.MySubscriptionsScreen
+import com.streamshere.app.ui.screens.OffersScreen
 import com.streamshere.app.ui.screens.VerifyScreen
 import com.streamshere.app.ui.theme.DeepSpace
 import com.streamshere.app.ui.theme.NeonViolet
@@ -70,6 +75,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 fun StreamShereApp() {
     val context = LocalContext.current
     val state = remember { StreamShereState(PrefsStore(context.applicationContext)) }
+    val billing = remember { BillingState(BillingStore(context.applicationContext)) }
     val auth = remember { AuthController(AuthRepository(context.applicationContext)) }
     val updateService = remember { UpdateService(context.applicationContext) }
     val scope = rememberCoroutineScope()
@@ -256,7 +262,26 @@ fun StreamShereApp() {
                 AppRolesScreen(state = state, onBack = { navController.popBackStack() })
             }
             composable("subscriptions") {
-                SubscriptionsScreen(onBack = { navController.popBackStack() })
+                MySubscriptionsScreen(
+                    billing = billing,
+                    onBack = { navController.popBackStack() },
+                    onOpenOffers = { navController.navigate("offers") },
+                    onOpenAdmin = { navController.navigate("bundle-admin") },
+                    isFounder = state.appRoleOf(state.handle) == AppRole.FOUNDER
+                )
+            }
+            composable("offers") {
+                OffersScreen(billing = billing, onBack = { navController.popBackStack() })
+            }
+            composable("bundle-admin") {
+                BundleAdminScreen(billing = billing, onBack = { navController.popBackStack() })
+            }
+            composable("creator-subscribers") {
+                CreatorSubscribersScreen(
+                    billing = billing,
+                    handle = state.handle,
+                    onBack = { navController.popBackStack() }
+                )
             }
             composable("profile") {
                 ProfileScreen(
@@ -288,6 +313,8 @@ fun StreamShereApp() {
                     onTutorial = { navController.navigate("onboarding") },
                     onOpenRoles = { navController.navigate("roles") },
                     onOpenSubscriptions = { navController.navigate("subscriptions") },
+                    onOpenCreatorSubscribers = { navController.navigate("creator-subscribers") },
+                    onOpenBundleAdmin = { navController.navigate("bundle-admin") },
                     onLogout = {
                         auth.signOut()
                         navController.navigate("login") {

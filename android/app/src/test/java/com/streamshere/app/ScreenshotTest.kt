@@ -4,9 +4,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
 import android.view.View
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.core.app.ApplicationProvider
+import com.streamshere.app.data.BillingStore
+import com.streamshere.app.ui.BillingState
 import com.streamshere.app.ui.StreamShereState
 import com.streamshere.app.data.AppRole
 import com.streamshere.app.data.CommunityRole
@@ -22,8 +26,11 @@ import com.streamshere.app.ui.screens.MessagesScreen
 import com.streamshere.app.ui.screens.OnboardingScreen
 import com.streamshere.app.ui.screens.ProfileScreen
 import com.streamshere.app.ui.screens.RegisterScreen
+import com.streamshere.app.ui.screens.BundleAdminScreen
+import com.streamshere.app.ui.screens.CreatorSubscribersScreen
+import com.streamshere.app.ui.screens.MySubscriptionsScreen
+import com.streamshere.app.ui.screens.OffersScreen
 import com.streamshere.app.ui.screens.SettingsScreen
-import com.streamshere.app.ui.screens.SubscriptionsScreen
 import com.streamshere.app.ui.screens.VerifyScreen
 import com.streamshere.app.ui.theme.StreamShereTheme
 import org.junit.Test
@@ -43,7 +50,10 @@ class ScreenshotTest {
     private val output = File("build/screenshots").apply { mkdirs() }
 
     private fun capture(name: String, content: @Composable () -> Unit) {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
+        // Activité neutre : MainActivity installe son propre contenu, ce qui faisait
+        // réapparaître l'écran de connexion au lieu de l'écran capturé.
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity = controller.get()
         activity.setContent { StreamShereTheme { content() } }
         shadowOf(Looper.getMainLooper()).idle()
 
@@ -144,9 +154,29 @@ class ScreenshotTest {
 
     @Test
     fun settings() = capture("09-reglages") {
-        SettingsScreen(StreamShereState(), {}, {}, null, {}, {}, {}, {})
+        SettingsScreen(StreamShereState(), {}, {}, null, {}, {}, {}, {}, {}, {})
+    }
+
+    private fun billing(): BillingState =
+        BillingState(BillingStore(ApplicationProvider.getApplicationContext()), now = { 1_767_000_000_000 })
+
+    @Test
+    fun subscriptions() = capture("12-abonnements") {
+        MySubscriptionsScreen(billing(), onBack = {}, onOpenOffers = {}, onOpenAdmin = {}, isFounder = true)
     }
 
     @Test
-    fun subscriptions() = capture("12-abonnements") { SubscriptionsScreen(onBack = {}) }
+    fun offers() = capture("13-offres") {
+        OffersScreen(billing = billing(), onBack = {})
+    }
+
+    @Test
+    fun bundleAdmin() = capture("14-centre-controle") {
+        BundleAdminScreen(billing = billing(), onBack = {})
+    }
+
+    @Test
+    fun creatorSubscribers() = capture("15-abonnes-createur") {
+        CreatorSubscribersScreen(billing = billing(), handle = "@joko74", onBack = {})
+    }
 }

@@ -49,6 +49,8 @@ fun SettingsScreen(
     onTutorial: () -> Unit,
     onOpenRoles: () -> Unit,
     onOpenSubscriptions: () -> Unit,
+    onOpenCreatorSubscribers: () -> Unit,
+    onOpenBundleAdmin: () -> Unit,
     onLogout: () -> Unit
 ) {
     Column(
@@ -91,9 +93,14 @@ fun SettingsScreen(
                 onChange = { state.applyActivityVisibility(it) }
             )
             SettingsAction(
-                title = "Abonnements — Prochainement",
-                subtitle = "Grades Premium et soutien aux créateurs, paiements désactivés",
+                title = "Abonnements",
+                subtitle = "Grade, abonnements créateurs, factures — paiements désactivés",
                 onClick = onOpenSubscriptions
+            )
+            SettingsAction(
+                title = "Mes abonnés",
+                subtitle = "Espace créateur : abonnés, revenus, versements",
+                onClick = onOpenCreatorSubscribers
             )
             SettingsAction(
                 title = "Rechercher une mise à jour",
@@ -106,6 +113,11 @@ fun SettingsScreen(
                 onClick = onTutorial
             )
             if (state.appRoleOf(state.handle) == AppRole.FOUNDER) {
+                SettingsAction(
+                    title = "Centre de contrôle des offres",
+                    subtitle = "Indicateurs, paramètres et journal d'audit",
+                    onClick = onOpenBundleAdmin
+                )
                 SettingsAction(
                     title = "Rôles de l'application",
                     subtitle = "Attribuer les rôles Admin, Modérateur, Bêta testeur, Streamer",
