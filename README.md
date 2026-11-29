@@ -45,9 +45,10 @@ Tout est enregistré **sur le téléphone** (`SharedPreferences` + JSON) : publi
 
 ### Mise à jour automatique
 
-- Au démarrage, l’application lit un manifeste HTTPS :
-  `https://raw.githubusercontent.com/jean47/StreamShere/android-app/android/updates/latest.json`
-  (adresse à basculer sur `main` une fois la branche fusionnée).
+- Au démarrage, l’application lit `android/updates/latest.json` via l’API GitHub
+  (`/contents/...?ref=android-app`, jamais mise en cache), avec repli sur l’URL brute
+  `raw.githubusercontent.com/jean47/StreamShere/android-app/...`
+  (à basculer sur `main` une fois la branche fusionnée).
 - Si `versionCode` est supérieur à celui de l’application, une fenêtre propose d’installer la nouvelle version.
 - L’APK est téléchargé dans le dossier privé de l’application, puis confié à l’installateur Android via `FileProvider` (autorisation « installer des applications inconnues » à accorder une fois).
 - Les données locales sont conservées par la mise à jour.

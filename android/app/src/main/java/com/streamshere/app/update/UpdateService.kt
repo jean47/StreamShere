@@ -2,6 +2,7 @@ package com.streamshere.app.update
 
 import android.content.Context
 import android.content.Intent
+import android.util.Base64
 import androidx.core.content.FileProvider
 import com.streamshere.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +23,7 @@ class UpdateService(private val context: Context) {
 
     suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {
         runCatching {
-            val json = JSONObject(fetch(MANIFEST_URL))
+            val json = JSONObject(fetchManifest())
             val info = UpdateInfo(
                 version = json.optString("version"),
                 versionCode = json.optInt("versionCode"),
@@ -75,6 +76,21 @@ class UpdateService(private val context: Context) {
         true
     }.getOrDefault(false)
 
+    /**
+     * raw.githubusercontent.com sert le fichier depuis un cache de plusieurs minutes,
+     * ce qui retarde les mises à jour. L'API GitHub renvoie toujours la dernière version ;
+     * l'URL brute reste utilisée en secours.
+     */
+    private fun fetchManifest(): String {
+        val viaApi = runCatching {
+            val payload = fetch(MANIFEST_API_URL)
+            val encoded = JSONObject(payload).optString("content").replace("\n", "")
+            require(encoded.isNotBlank())
+            String(Base64.decode(encoded, Base64.DEFAULT))
+        }.getOrNull()
+        return viaApi ?: fetch(MANIFEST_URL)
+    }
+
     private fun fetch(url: String): String {
         val connection = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
@@ -86,6 +102,9 @@ class UpdateService(private val context: Context) {
     companion object {
         const val MANIFEST_URL =
             "https://raw.githubusercontent.com/jean47/StreamShere/android-app/android/updates/latest.json"
+
+        const val MANIFEST_API_URL =
+            "https://api.github.com/repos/jean47/StreamShere/contents/android/updates/latest.json?ref=android-app"
 
         fun isNewer(remoteVersionCode: Int, localVersionCode: Int): Boolean =
             remoteVersionCode > localVersionCode
