@@ -1,5 +1,10 @@
 package com.streamshere.app.ui.screens
 
+import android.content.Context
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,22 +21,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Poll
 import androidx.compose.material.icons.filled.Videocam
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -41,23 +46,24 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamshere.app.data.Creator
-import com.streamshere.app.data.MockData
+import com.streamshere.app.data.Post
 import com.streamshere.app.ui.StreamShereState
-import com.streamshere.app.ui.components.EmptyState
 import com.streamshere.app.ui.components.GradientAvatar
+import com.streamshere.app.ui.components.GuideCard
 import com.streamshere.app.ui.components.IconCircle
+import com.streamshere.app.ui.components.LocalImage
 import com.streamshere.app.ui.components.PostCard
 import com.streamshere.app.ui.components.SearchPill
-import com.streamshere.app.ui.components.SectionHeader
 import com.streamshere.app.ui.components.StreamShereLogo
-import com.streamshere.app.ui.components.StoryBubble
+import com.streamshere.app.ui.components.authFieldColors
 import com.streamshere.app.ui.theme.NeonViolet
 import com.streamshere.app.ui.theme.OutlineSoft
 import com.streamshere.app.ui.theme.SurfaceDark
@@ -75,55 +81,116 @@ fun HomeScreen(
     onOpenCommunities: () -> Unit
 ) {
     var composerText by remember { mutableStateOf("") }
+    var composerImage by remember { mutableStateOf<String?>(null) }
+    var commentTarget by remember { mutableStateOf<Post?>(null) }
+    var pollDialog by remember { mutableStateOf(false) }
+    var liveDialog by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        composerImage = uri?.toString()
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
-            HomeHeader(
-                unread = 0,
-                onMessages = onOpenMessages,
-                onProfile = onOpenProfile
-            )
-        }
+        item { HomeHeader(avatar = state.currentUser, onMessages = onOpenMessages, onProfile = onOpenProfile) }
         item { SearchPill("Rechercher sur StreamShere…", onClick = onOpenExplore) }
-        if (MockData.stories.isNotEmpty()) {
-            item { StoriesRow(state) }
-        }
         item {
             ComposerCard(
                 avatar = state.currentUser,
                 text = composerText,
+                imageUri = composerImage,
                 onTextChange = { composerText = it },
+                onPickImage = {
+                    picker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                },
+                onClearImage = { composerImage = null },
+                onPoll = { pollDialog = true },
+                onLive = { liveDialog = true },
                 onPublish = {
-                    state.publish(composerText)
+                    state.publish(composerText, composerImage)
                     composerText = ""
+                    composerImage = null
                 }
             )
         }
-        if (MockData.trends.isNotEmpty()) {
-            item { TrendsRow() }
-        }
         if (state.posts.isEmpty()) {
-            item { EmptyState("Aucune publication pour l'instant. Écris le premier message.") }
+            item {
+                GuideCard(
+                    emoji = "🌌",
+                    title = "Ton fil est vide",
+                    text = "Le fil Nexus affiche tes publications et celles des créateurs que tu suis.",
+                    steps = listOf(
+                        "Écris dans « Quoi de neuf ? » puis appuie sur Publier",
+                        "Ajoute une photo avec l'icône Photo",
+                        "Reviens ici pour lire, aimer et commenter"
+                    ),
+                    actionLabel = "Explorer les créateurs",
+                    onAction = onOpenExplore
+                )
+            }
         } else {
             items(state.posts, key = { it.id }) { post ->
                 PostCard(
                     post = post,
                     liked = post.id in state.liked,
                     onLike = { state.toggleLike(post.id) },
+                    onComment = { commentTarget = post },
+                    onShare = {
+                        sharePost(context, post)
+                        state.markShared(post.id)
+                    },
                     onAuthorClick = onOpenProfile
                 )
             }
         }
-        item { JoinCommunityCard(onClick = onOpenCommunities) }
+        item {
+            GuideCard(
+                emoji = "🚀",
+                title = "Rejoins la communauté",
+                text = "Galaxy Hub réunit les communautés du réseau : discussions, entraide et événements entre créateurs.",
+                actionLabel = "Voir les communautés",
+                onAction = onOpenCommunities
+            )
+        }
+    }
+
+    commentTarget?.let { post ->
+        CommentDialog(
+            post = post,
+            onDismiss = { commentTarget = null },
+            onConfirm = {
+                state.addComment(post.id)
+                commentTarget = null
+            }
+        )
+    }
+
+    if (liveDialog) {
+        ScheduleLiveDialog(
+            onDismiss = { liveDialog = false },
+            onConfirm = { title, category ->
+                state.scheduleLive(title, category)
+                liveDialog = false
+            }
+        )
+    }
+
+    if (pollDialog) {
+        InfoDialog(
+            title = "Sondages",
+            message = "Les sondages arrivent avec la v0.2. En attendant, tu peux poser ta question dans une publication.",
+            onDismiss = { pollDialog = false }
+        )
     }
 }
 
 @Composable
-private fun HomeHeader(unread: Int, onMessages: () -> Unit, onProfile: () -> Unit) {
+private fun HomeHeader(avatar: Creator, onMessages: () -> Unit, onProfile: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         StreamShereLogo(38.dp)
         Spacer(Modifier.width(10.dp))
@@ -135,46 +202,10 @@ private fun HomeHeader(unread: Int, onMessages: () -> Unit, onProfile: () -> Uni
                 color = TextMuted
             )
         }
-        BadgedBox(badge = { if (unread > 0) Badge { Text(unread.toString()) } }) {
-            IconCircle(Icons.Filled.ChatBubble, "Messages", onMessages)
-        }
+        IconCircle(Icons.Filled.ChatBubble, "Messages", onMessages)
         Spacer(Modifier.width(8.dp))
         Box(Modifier.clickable { onProfile() }) {
-            GradientAvatar(MockData.currentUser, 40.dp, ring = true)
-        }
-    }
-}
-
-@Composable
-private fun StoriesRow(state: StreamShereState) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            StoryBubble(creator = null, label = "Votre story", isAdd = true)
-        }
-        items(MockData.stories, key = { it.id }) { creator ->
-            StoryBubble(creator = creator, label = creator.name)
-        }
-    }
-}
-
-@Composable
-private fun TrendsRow() {
-    Column {
-        SectionHeader("Tendances du moment 🔥")
-        Spacer(Modifier.height(8.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(MockData.trends) { trend ->
-                Surface(
-                    shape = RoundedCornerShape(14.dp),
-                    color = SurfaceElevated,
-                    border = BorderStroke(1.dp, OutlineSoft)
-                ) {
-                    Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                        Text(trend.tag, color = VioletBright, style = MaterialTheme.typography.labelLarge)
-                        Text(trend.posts, color = TextMuted, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            }
+            GradientAvatar(avatar, 40.dp, ring = true)
         }
     }
 }
@@ -183,7 +214,12 @@ private fun TrendsRow() {
 private fun ComposerCard(
     avatar: Creator,
     text: String,
+    imageUri: String?,
     onTextChange: (String) -> Unit,
+    onPickImage: () -> Unit,
+    onClearImage: () -> Unit,
+    onPoll: () -> Unit,
+    onLive: () -> Unit,
     onPublish: () -> Unit
 ) {
     Surface(
@@ -202,28 +238,46 @@ private fun ComposerCard(
                     placeholder = { Text("Quoi de neuf ?", color = TextMuted) },
                     maxLines = 4,
                     shape = RoundedCornerShape(14.dp),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = SurfaceElevated,
-                        unfocusedContainerColor = SurfaceElevated,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        cursorColor = VioletBright,
-                        focusedPlaceholderColor = TextMuted,
-                        unfocusedPlaceholderColor = TextMuted
-                    )
+                    colors = authFieldColors()
                 )
+            }
+            if (imageUri != null) {
+                Spacer(Modifier.height(10.dp))
+                Box {
+                    LocalImage(
+                        uri = imageUri,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(160.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(6.dp)
+                            .size(26.dp)
+                            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(13.dp))
+                            .clickable { onClearImage() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Close,
+                            contentDescription = "Retirer l'image",
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
             }
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ComposerAction(Icons.Filled.PhotoCamera, "Photo")
-                ComposerAction(Icons.Filled.Videocam, "Live")
-                ComposerAction(Icons.Filled.Poll, "Sondage")
+                ComposerAction(Icons.Filled.PhotoCamera, "Photo", onPickImage)
+                ComposerAction(Icons.Filled.Videocam, "Live", onLive)
+                ComposerAction(Icons.Filled.Poll, "Sondage", onPoll)
                 Spacer(Modifier.weight(1f))
                 Button(
                     onClick = onPublish,
-                    enabled = text.isNotBlank(),
+                    enabled = text.isNotBlank() || imageUri != null,
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = NeonViolet,
@@ -239,10 +293,10 @@ private fun ComposerCard(
 }
 
 @Composable
-private fun ComposerAction(icon: ImageVector, label: String) {
+private fun ComposerAction(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .clickable { }
+            .clickable { onClick() }
             .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -253,35 +307,110 @@ private fun ComposerAction(icon: ImageVector, label: String) {
 }
 
 @Composable
-private fun JoinCommunityCard(onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(
-                Brush.linearGradient(listOf(NeonViolet, Color(0xFF2B1B4D))),
-                RoundedCornerShape(22.dp)
-            )
-            .clickable { onClick() }
-            .padding(18.dp)
-    ) {
-        Column {
-            Text("Rejoins la communauté StreamShere 🚀", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Découvre, partage, crée et fais partie de l'aventure.",
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 12.sp
-            )
-            Spacer(Modifier.height(12.dp))
-            Surface(shape = RoundedCornerShape(12.dp), color = Color.White) {
+private fun CommentDialog(post: Post, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    var comment by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceDark,
+        title = { Text("Commenter", color = TextPrimary) },
+        text = {
+            Column {
                 Text(
-                    "Découvrir",
-                    color = NeonViolet,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                    post.text.take(80),
+                    color = TextMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(Modifier.height(10.dp))
+                TextField(
+                    value = comment,
+                    onValueChange = { comment = it },
+                    placeholder = { Text("Ton commentaire…", color = TextMuted) },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = authFieldColors()
                 )
             }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = comment.isNotBlank()) {
+                Text("Publier", color = VioletBright)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Annuler", color = TextMuted)
+            }
         }
+    )
+}
+
+@Composable
+fun ScheduleLiveDialog(onDismiss: () -> Unit, onConfirm: (String, String) -> Unit) {
+    var title by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Gaming") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceDark,
+        title = { Text("Programmer un direct", color = TextPrimary) },
+        text = {
+            Column {
+                TextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    placeholder = { Text("Titre du direct", color = TextMuted) },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = authFieldColors()
+                )
+                Spacer(Modifier.height(10.dp))
+                TextField(
+                    value = category,
+                    onValueChange = { category = it },
+                    placeholder = { Text("Catégorie", color = TextMuted) },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = authFieldColors()
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Il apparaîtra dans l'onglet « À venir » de Live.",
+                    color = TextMuted,
+                    fontSize = 11.sp
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(title, category) }, enabled = title.isNotBlank()) {
+                Text("Programmer", color = VioletBright)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Annuler", color = TextMuted)
+            }
+        }
+    )
+}
+
+@Composable
+fun InfoDialog(title: String, message: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceDark,
+        title = { Text(title, color = TextPrimary) },
+        text = { Text(message, color = TextMuted) },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Compris", color = VioletBright)
+            }
+        }
+    )
+}
+
+private fun sharePost(context: Context, post: Post) {
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(
+            Intent.EXTRA_TEXT,
+            "${post.author.name} sur StreamShere : ${post.text}"
+        )
     }
+    context.startActivity(Intent.createChooser(intent, "Partager la publication"))
 }

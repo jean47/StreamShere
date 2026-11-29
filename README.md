@@ -13,36 +13,56 @@ StreamShere est un projet **indépendant**. Aucun code StreamShere ne vit dans C
 
 | Cible | État |
 | --- | --- |
-| Android | v0.1 — démo locale fonctionnelle (ce dépôt) |
+| Android | v0.2 — application locale fonctionnelle (ce dépôt) |
 | Web | non commencé |
 | iOS | non commencé |
 
-## Application Android (v0.1)
+## Application Android (v0.2)
 
-Application Kotlin + Jetpack Compose, thème sombre noir profond / violet néon / cyan, navigation par barre inférieure.
+Kotlin + Jetpack Compose, thème sombre noir profond / violet néon / cyan, navigation par barre inférieure.
 
-Écrans livrés :
+### Comptes et connexion
 
-- **Connexion** — e-mail, mot de passe, entrée en mode démo.
-- **Accueil (Nexus)** — composeur de publication et fil d’actualité, vide au premier lancement.
-- **Explorer (Explore Cyber)** — filtres, créateurs recommandés avec abonnement, catégories, tendances.
-- **Live (LiveZone Central)** — onglets En cours / À venir / Suivis, cartes de direct, lecteur et chat simulés.
-- **Messages (Connect Social)** — liste de conversations, vide au premier lancement ; bulles et envoi de messages.
-- **Communautés (Galaxy Hub)** — mes communautés, communautés populaires, rejoindre ou quitter.
-- **Profil (Identity)** — bannière, statistiques, badges, publications, accès aux paramètres.
+- **Inscription** : nom affiché, adresse e-mail, mot de passe (8 caractères minimum) et confirmation.
+- **Connexion** : e-mail + mot de passe, puis **code à 6 chiffres** valable 5 minutes et limité à 3 essais, avec renvoi possible après 60 secondes.
+- **Session** conservée entre deux ouvertures ; déconnexion depuis les réglages ; mode invité pour découvrir sans compte.
+- Mots de passe stockés **hachés** (PBKDF2-HMAC-SHA256, sel aléatoire de 16 octets, 120 000 itérations) : le mot de passe en clair n’est jamais écrit.
 
-L’application démarre sans contenu : aucune publication, aucune story, aucune conversation. Les écrans concernés affichent un état vide.
+> **Limite assumée** : il n’y a pas de serveur. Aucun e-mail n’est réellement envoyé — le code est affiché dans l’écran de vérification (« mode local »). Un envoi par e-mail suppose un backend (SMTP ou service transactionnel), prévu avec la v0.3.
 
-Tout est simulé en local : pas de serveur, pas de compte réel, pas de flux vidéo. Les données de démonstration vivent dans `android/app/src/main/java/com/streamshere/app/data/MockData.kt`.
+### Écrans et actions
+
+- **Accueil (Nexus)** — publier du texte et/ou une photo depuis la galerie, aimer, commenter, partager via la feuille Android. Fil vide au premier lancement, avec guide de démarrage.
+- **Explorer (Explore Cyber)** — recherche réelle sur les publications, conversations et communautés ; catégories cliquables qui lancent une recherche.
+- **Live (LiveZone Central)** — programmer un direct, activer un rappel, démarrer le direct, regarder et écrire dans le chat.
+- **Messages (Connect Social)** — créer une conversation, rechercher un contact, envoyer des messages, badge de non-lus.
+- **Communautés (Galaxy Hub)** — créer une communauté, la rejoindre ou la quitter.
+- **Profil (Identity)** — modifier nom, pseudo et bio, partager son profil, consulter ses publications.
+- **Réglages** — notifications et visibilité de l’activité (persistées), revoir l’introduction, rechercher une mise à jour, se déconnecter.
+- **Introduction** — 5 écrans de présentation affichés après la première connexion, rejouables depuis les réglages.
+
+Tout est enregistré **sur le téléphone** (`SharedPreferences` + JSON) : publications, conversations, messages, communautés, directs programmés, profil et préférences.
+
+### Mise à jour automatique
+
+- Au démarrage, l’application lit un manifeste HTTPS :
+  `https://raw.githubusercontent.com/jean47/StreamShere/main/android/updates/latest.json`
+- Si `versionCode` est supérieur à celui de l’application, une fenêtre propose d’installer la nouvelle version.
+- L’APK est téléchargé dans le dossier privé de l’application, puis confié à l’installateur Android via `FileProvider` (autorisation « installer des applications inconnues » à accorder une fois).
+- Les données locales sont conservées par la mise à jour.
+
+Pour publier une version : incrémenter `versionCode`/`versionName` dans `android/app/build.gradle.kts`, joindre l’APK à une release GitHub, puis mettre à jour `android/updates/latest.json` (`version`, `versionCode`, `apkUrl`, `notes`).
 
 ### Captures
 
 | | |
 | --- | --- |
-| ![Connexion](docs/android/01-connexion.jpg) | ![Accueil](docs/android/02-accueil.jpg) |
-| ![Explorer](docs/android/03-explorer.jpg) | ![Live](docs/android/04-live.jpg) |
-| ![Messages](docs/android/05-messages.jpg) | ![Communautés](docs/android/06-communautes.jpg) |
-| ![Profil](docs/android/07-profil.jpg) | |
+| ![Introduction](docs/android/00-introduction.jpg) | ![Connexion](docs/android/01-connexion.jpg) |
+| ![Inscription](docs/android/01b-inscription.jpg) | ![Vérification](docs/android/01c-verification.jpg) |
+| ![Accueil](docs/android/02-accueil.jpg) | ![Explorer](docs/android/03-explorer.jpg) |
+| ![Live](docs/android/04-live.jpg) | ![Messages](docs/android/05-messages.jpg) |
+| ![Communautés](docs/android/06-communautes.jpg) | ![Profil](docs/android/07-profil.jpg) |
+| ![Édition du profil](docs/android/08-profil-edition.jpg) | ![Réglages](docs/android/09-reglages.jpg) |
 
 ### Construire l’APK
 
@@ -54,30 +74,41 @@ cd android
 # APK : android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Tests (formatage des compteurs, démarrage de l’activité, rendu des écrans) :
+Tests (formatage des compteurs, comptes et codes, comparaison de versions, démarrage de l’activité, rendu des 12 écrans) :
 
 ```bash
 cd android
 ./gradlew :app:testDebugUnitTest
 ```
 
-Le test `ScreenshotTest` régénère les captures dans `android/app/build/screenshots/`.
+Le test `ScreenshotTest` régénère les captures dans `android/app/build/screenshots/`. Robolectric télécharge un artefact Android volumineux au premier lancement ; si Maven Central répond `429`, placer le JAR dans `~/.m2/repository` depuis un miroir.
 
 ## Structure
 
 ```
 android/                 application Android (Kotlin, Compose)
   app/src/main/java/com/streamshere/app/
-    data/                modèles et données de démonstration
+    auth/                comptes, hachage, codes de vérification, session
+    data/                modèles et persistance locale
     ui/                  thème, composants, écrans, navigation
+    update/              manifeste de version, téléchargement et installation
   app/src/test/          tests JVM (JUnit, Robolectric)
+  updates/latest.json    manifeste publié pour les mises à jour
 design/                  planches de maquettes
 docs/android/            captures de l’application
 StreamShere.pdf          cahier des charges
 ```
 
+## Limites connues
+
+- Aucun backend : les comptes, messages et publications vivent sur l’appareil, sans synchronisation entre téléphones.
+- Le code de vérification est affiché à l’écran faute de service d’envoi d’e-mails.
+- L’APK est une **version de debug** non signée : Android demande d’autoriser l’installation depuis le navigateur ou le gestionnaire de fichiers.
+- Les directs sont des cartes locales : aucun flux vidéo n’est diffusé.
+
 ## Décisions encore ouvertes
 
-1. Backend et comptes réels : Node + SQLite pour la v0.2, ou service hébergé ?
-2. Web : même socle visuel, ou portage Compose multiplateforme ?
-3. iOS : après la v0.2 web ?
+1. Backend et comptes réels : Node + SQLite pour la v0.3, ou service hébergé ?
+2. Envoi réel des codes par e-mail (SMTP ou service transactionnel) ?
+3. Web : même socle visuel, ou portage Compose multiplateforme ?
+4. iOS : après la v0.3 web ?

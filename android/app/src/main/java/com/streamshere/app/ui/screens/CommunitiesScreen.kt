@@ -16,11 +16,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -29,25 +36,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamshere.app.data.Community
-import com.streamshere.app.data.MockData
 import com.streamshere.app.ui.StreamShereState
+import com.streamshere.app.ui.components.GuideCard
 import com.streamshere.app.ui.components.ScreenHeader
-import com.streamshere.app.ui.components.SearchPill
 import com.streamshere.app.ui.components.SectionHeader
+import com.streamshere.app.ui.components.authFieldColors
 import com.streamshere.app.ui.theme.NeonViolet
+import com.streamshere.app.ui.theme.SurfaceDark
 import com.streamshere.app.ui.theme.SurfaceElevated
 import com.streamshere.app.ui.theme.TextMuted
 import com.streamshere.app.ui.theme.TextPrimary
 
 @Composable
 fun CommunitiesScreen(state: StreamShereState, onOpenProfile: () -> Unit) {
-    val mine = MockData.communities.filter { it.id in state.joined }
-    val popular = MockData.communities.filter { it.id !in state.joined }
-    val discussions = listOf(
-        "Quelle est votre plus grosse victoire en live ?" to "34 réponses · il y a 5 min",
-        "La prochaine mise à jour va être incroyable !" to "12 réponses · il y a 8 min",
-        "L'IA va-t-elle remplacer les créateurs ?" to "67 réponses · il y a 12 min"
-    )
+    var createDialog by remember { mutableStateOf(false) }
+    val mine = state.communities.filter { it.id in state.joined }
+    val others = state.communities.filter { it.id !in state.joined }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -58,18 +62,37 @@ fun CommunitiesScreen(state: StreamShereState, onOpenProfile: () -> Unit) {
             ScreenHeader(
                 title = "Communautés",
                 subtitle = "Rejoins les communautés qui te ressemblent",
-                onProfile = onOpenProfile
+                onProfile = onOpenProfile,
+                avatar = state.currentUser
             )
         }
-        item { SearchPill("Rechercher une communauté…") }
+        item {
+            Button(
+                onClick = { createDialog = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = NeonViolet)
+            ) {
+                Text("Créer une communauté", fontSize = 13.sp)
+            }
+        }
 
         item { SectionHeader("Mes communautés") }
         if (mine.isEmpty()) {
             item {
-                Text(
-                    "Tu n'as rejoint aucune communauté pour l'instant.",
-                    color = TextMuted,
-                    style = MaterialTheme.typography.bodySmall
+                GuideCard(
+                    emoji = "🌍",
+                    title = "Aucune communauté rejointe",
+                    text = "Crée la tienne ou rejoins-en une depuis la liste des communautés.",
+                    steps = listOf(
+                        "Appuie sur « Créer une communauté »",
+                        "Donne-lui un nom",
+                        "Retrouve-la ici avec ses discussions"
+                    ),
+                    actionLabel = "Créer une communauté",
+                    onAction = { createDialog = true }
                 )
             }
         } else {
@@ -82,23 +105,34 @@ fun CommunitiesScreen(state: StreamShereState, onOpenProfile: () -> Unit) {
             }
         }
 
-        item { SectionHeader("Communautés populaires") }
-        items(popular, key = { it.id }) { community ->
-            CommunityRow(
-                community = community,
-                joined = false,
-                onToggle = { state.toggleJoin(community.id) }
-            )
-        }
-
-        item { SectionHeader("Discussions populaires") }
-        items(discussions) { discussion ->
-            Column {
-                Text(discussion.first, color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
-                Spacer(Modifier.height(2.dp))
-                Text(discussion.second, color = TextMuted, fontSize = 11.sp)
+        item { SectionHeader("Toutes les communautés") }
+        if (others.isEmpty()) {
+            item {
+                GuideCard(
+                    emoji = "✨",
+                    title = "Aucune autre communauté",
+                    text = "Les communautés créées par les membres apparaîtront ici. Tu pourras les rejoindre en un appui."
+                )
+            }
+        } else {
+            items(others, key = { it.id }) { community ->
+                CommunityRow(
+                    community = community,
+                    joined = false,
+                    onToggle = { state.toggleJoin(community.id) }
+                )
             }
         }
+    }
+
+    if (createDialog) {
+        CreateCommunityDialog(
+            onDismiss = { createDialog = false },
+            onConfirm = { name ->
+                state.createCommunity(name)
+                createDialog = false
+            }
+        )
     }
 }
 
@@ -142,4 +176,41 @@ private fun CommunityRow(community: Community, joined: Boolean, onToggle: () -> 
             Text(if (joined) "Quitter" else "Rejoindre", fontSize = 12.sp)
         }
     }
+}
+
+@Composable
+private fun CreateCommunityDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var name by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceDark,
+        title = { Text("Créer une communauté", color = TextPrimary) },
+        text = {
+            Column {
+                TextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    placeholder = { Text("Nom de la communauté", color = TextMuted) },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = authFieldColors()
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Tu en deviens membre automatiquement.",
+                    color = TextMuted,
+                    fontSize = 11.sp
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) {
+                Text("Créer", color = NeonViolet)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Annuler", color = TextMuted)
+            }
+        }
+    )
 }

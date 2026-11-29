@@ -5,15 +5,21 @@ import android.graphics.Canvas
 import android.os.Looper
 import android.view.View
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.Composable
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.streamshere.app.ui.StreamShereState
 import com.streamshere.app.ui.screens.CommunitiesScreen
+import com.streamshere.app.ui.screens.EditProfileScreen
 import com.streamshere.app.ui.screens.ExploreScreen
 import com.streamshere.app.ui.screens.HomeScreen
 import com.streamshere.app.ui.screens.LiveScreen
 import com.streamshere.app.ui.screens.LoginScreen
 import com.streamshere.app.ui.screens.MessagesScreen
+import com.streamshere.app.ui.screens.OnboardingScreen
 import com.streamshere.app.ui.screens.ProfileScreen
+import com.streamshere.app.ui.screens.RegisterScreen
+import com.streamshere.app.ui.screens.SettingsScreen
+import com.streamshere.app.ui.screens.VerifyScreen
 import com.streamshere.app.ui.theme.StreamShereTheme
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -31,7 +37,7 @@ class ScreenshotTest {
 
     private val output = File("build/screenshots").apply { mkdirs() }
 
-    private fun capture(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
+    private fun capture(name: String, content: @Composable () -> Unit) {
         val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
         activity.setContent { StreamShereTheme { content() } }
         shadowOf(Looper.getMainLooper()).idle()
@@ -56,7 +62,30 @@ class ScreenshotTest {
     }
 
     @Test
-    fun login() = capture("01-connexion") { LoginScreen(onLogin = {}) }
+    fun onboarding() = capture("00-introduction") { OnboardingScreen(onFinish = {}) }
+
+    @Test
+    fun login() = capture("01-connexion") {
+        LoginScreen(error = null, onSubmit = { _, _ -> }, onRegister = {}, onGuest = {})
+    }
+
+    @Test
+    fun register() = capture("01b-inscription") {
+        RegisterScreen(error = null, onSubmit = { _, _, _, _ -> }, onBack = {})
+    }
+
+    @Test
+    fun verify() = capture("01c-verification") {
+        VerifyScreen(
+            email = "jean@example.com",
+            demoCode = "482913",
+            secondsLeft = 254,
+            error = null,
+            onVerify = { },
+            onResend = { },
+            onBack = { }
+        )
+    }
 
     @Test
     fun home() = capture("02-accueil") { HomeScreen(StreamShereState(), {}, {}, {}, {}) }
@@ -65,7 +94,7 @@ class ScreenshotTest {
     fun explore() = capture("03-explorer") { ExploreScreen(StreamShereState(), {}) }
 
     @Test
-    fun live() = capture("04-live") { LiveScreen(StreamShereState(), {}, {}) }
+    fun live() = capture("04-live") { LiveScreen(StreamShereState(), {}, {}, {}) }
 
     @Test
     fun messages() = capture("05-messages") { MessagesScreen(StreamShereState(), {}, {}) }
@@ -74,5 +103,11 @@ class ScreenshotTest {
     fun communities() = capture("06-communautes") { CommunitiesScreen(StreamShereState(), {}) }
 
     @Test
-    fun profile() = capture("07-profil") { ProfileScreen(StreamShereState(), {}, {}) }
+    fun profile() = capture("07-profil") { ProfileScreen(StreamShereState(), {}, {}, {}) }
+
+    @Test
+    fun editProfile() = capture("08-profil-edition") { EditProfileScreen(StreamShereState(), {}) }
+
+    @Test
+    fun settings() = capture("09-reglages") { SettingsScreen(StreamShereState(), {}, {}, null, {}, {}) }
 }

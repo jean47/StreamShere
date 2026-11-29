@@ -62,6 +62,10 @@ fun ChatScreen(conversation: Conversation, state: StreamShereState, onBack: () -
     var draft by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
+    LaunchedEffect(conversation.id) {
+        state.markRead(conversation.id)
+    }
+
     LaunchedEffect(messages.size) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.size - 1)

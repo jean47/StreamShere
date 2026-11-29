@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.streamshere.app.data.Creator
 import com.streamshere.app.data.MockData
 import com.streamshere.app.ui.theme.TextMuted
 import com.streamshere.app.ui.theme.TextPrimary
@@ -23,7 +24,8 @@ fun ScreenHeader(
     title: String,
     subtitle: String,
     onProfile: () -> Unit,
-    trailing: @Composable (() -> Unit)? = null
+    trailing: @Composable (() -> Unit)? = null,
+    avatar: Creator = MockData.currentUser
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         StreamShereLogo(36.dp)
@@ -37,7 +39,7 @@ fun ScreenHeader(
             Spacer(Modifier.width(8.dp))
         }
         Box(Modifier.clickable { onProfile() }) {
-            GradientAvatar(MockData.currentUser, 38.dp, ring = true)
+            GradientAvatar(avatar, 38.dp, ring = true)
         }
     }
 }

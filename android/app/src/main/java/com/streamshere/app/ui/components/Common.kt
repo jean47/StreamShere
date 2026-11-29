@@ -1,5 +1,8 @@
 package com.streamshere.app.ui.components
 
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,10 +36,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
@@ -272,6 +279,8 @@ fun PostCard(
     post: Post,
     liked: Boolean,
     onLike: () -> Unit,
+    onComment: () -> Unit,
+    onShare: () -> Unit,
     onAuthorClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -297,8 +306,20 @@ fun PostCard(
                 }
                 Icon(Icons.Filled.MoreVert, contentDescription = "Options", tint = TextMuted)
             }
-            Spacer(Modifier.height(12.dp))
-            Text(post.text, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+            if (post.text.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Text(post.text, style = MaterialTheme.typography.bodyMedium, color = TextPrimary)
+            }
+            post.imageUri?.let { uri ->
+                Spacer(Modifier.height(12.dp))
+                LocalImage(
+                    uri = uri,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(4f / 3f)
+                        .clip(RoundedCornerShape(18.dp))
+                )
+            }
             if (post.bannerTitle != null) {
                 Spacer(Modifier.height(12.dp))
                 BannerMedia(post.bannerTitle, post.bannerSubtitle ?: "", post.author.colors)
@@ -323,10 +344,13 @@ fun PostCard(
                     )
                 }
                 Spacer(Modifier.width(18.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.clickable { onComment() },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Icon(
                         Icons.Filled.ChatBubbleOutline,
-                        contentDescription = "Commentaires",
+                        contentDescription = "Commenter",
                         tint = TextMuted,
                         modifier = Modifier.size(18.dp)
                     )
@@ -338,7 +362,10 @@ fun PostCard(
                     )
                 }
                 Spacer(Modifier.width(18.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.clickable { onShare() },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Icon(
                         Icons.Filled.Share,
                         contentDescription = "Partager",
@@ -354,6 +381,26 @@ fun PostCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun LocalImage(uri: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val bitmap = remember(uri) {
+        runCatching {
+            context.contentResolver.openInputStream(Uri.parse(uri))?.use { stream ->
+                BitmapFactory.decodeStream(stream)
+            }
+        }.getOrNull()
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = "Image",
+            contentScale = ContentScale.Crop,
+            modifier = modifier
+        )
     }
 }
 

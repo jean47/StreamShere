@@ -1,5 +1,6 @@
 package com.streamshere.app.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,35 +15,38 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.streamshere.app.ui.StreamShereState
 import com.streamshere.app.ui.components.IconCircle
 import com.streamshere.app.ui.theme.LiveRed
 import com.streamshere.app.ui.theme.NeonViolet
 import com.streamshere.app.ui.theme.TextMuted
 import com.streamshere.app.ui.theme.TextPrimary
+import com.streamshere.app.ui.theme.VioletBright
 
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit) {
-    var notifications by remember { mutableStateOf(true) }
-    var activity by remember { mutableStateOf(true) }
-    var darkMode by remember { mutableStateOf(true) }
-
+fun SettingsScreen(
+    state: StreamShereState,
+    onBack: () -> Unit,
+    onCheckUpdate: () -> Unit,
+    updateMessage: String?,
+    onTutorial: () -> Unit,
+    onLogout: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -73,23 +77,27 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit) {
             SettingsSwitch(
                 title = "Notifications",
                 subtitle = "Alertes des créateurs et des communautés",
-                checked = notifications,
-                onChange = { notifications = it }
+                checked = state.notificationsEnabled,
+                onChange = { state.applyNotifications(it) }
             )
             SettingsSwitch(
                 title = "Afficher mon activité",
                 subtitle = "Partager ton statut en ligne",
-                checked = activity,
-                onChange = { activity = it }
+                checked = state.activityVisible,
+                onChange = { state.applyActivityVisibility(it) }
             )
-            SettingsSwitch(
-                title = "Mode sombre",
-                subtitle = "Toujours actif sur StreamShere",
-                checked = darkMode,
-                onChange = { darkMode = it }
+            SettingsAction(
+                title = "Rechercher une mise à jour",
+                subtitle = updateMessage ?: "Vérifier la dernière version disponible",
+                onClick = onCheckUpdate
+            )
+            SettingsAction(
+                title = "Revoir l'introduction",
+                subtitle = "Revoir les écrans de présentation",
+                onClick = onTutorial
             )
             SettingsInfo("Langue", "Français")
-            SettingsInfo("Confidentialité", "Contrôler qui peut te contacter")
+            SettingsInfo("Confidentialité", "Tes données restent sur ce téléphone")
             SettingsInfo("Aide", "FAQ et support")
             Spacer(Modifier.height(20.dp))
             Button(
@@ -107,7 +115,7 @@ fun SettingsScreen(onBack: () -> Unit, onLogout: () -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             Text(
-                "StreamShere 0.1.0 — démo locale, aucune donnée envoyée",
+                "StreamShere 0.1.0 — données locales",
                 color = TextMuted,
                 fontSize = 10.sp,
                 textAlign = TextAlign.Center,
@@ -144,6 +152,27 @@ private fun SettingsSwitch(
                 uncheckedThumbColor = TextMuted,
                 uncheckedTrackColor = Color(0xFF2A2344)
             )
+        )
+    }
+}
+
+@Composable
+private fun SettingsAction(title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = TextPrimary, style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, color = TextMuted, fontSize = 11.sp)
+        }
+        Icon(
+            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = null,
+            tint = VioletBright
         )
     }
 }

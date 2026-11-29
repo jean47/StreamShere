@@ -7,9 +7,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -37,16 +38,22 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.streamshere.app.ui.components.ErrorBanner
 import com.streamshere.app.ui.components.StreamShereLogo
+import com.streamshere.app.ui.components.authFieldColors
 import com.streamshere.app.ui.theme.CyanAccent
 import com.streamshere.app.ui.theme.NeonViolet
-import com.streamshere.app.ui.theme.SurfaceElevated
 import com.streamshere.app.ui.theme.TextMuted
 import com.streamshere.app.ui.theme.TextPrimary
 import com.streamshere.app.ui.theme.VioletBright
 
 @Composable
-fun LoginScreen(onLogin: () -> Unit) {
+fun LoginScreen(
+    error: String?,
+    onSubmit: (email: String, password: String) -> Unit,
+    onRegister: () -> Unit,
+    onGuest: () -> Unit
+) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
@@ -54,7 +61,8 @@ fun LoginScreen(onLogin: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 28.dp),
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 28.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -69,7 +77,13 @@ fun LoginScreen(onLogin: () -> Unit) {
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 1.5.sp
         )
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(28.dp))
+
+        if (error != null) {
+            ErrorBanner(error)
+            Spacer(Modifier.height(12.dp))
+        }
+
         TextField(
             value = email,
             onValueChange = { email = it },
@@ -78,7 +92,7 @@ fun LoginScreen(onLogin: () -> Unit) {
             singleLine = true,
             shape = RoundedCornerShape(14.dp),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-            colors = fieldColors()
+            colors = authFieldColors()
         )
         Spacer(Modifier.height(10.dp))
         TextField(
@@ -99,11 +113,11 @@ fun LoginScreen(onLogin: () -> Unit) {
                     )
                 }
             },
-            colors = fieldColors()
+            colors = authFieldColors()
         )
         Spacer(Modifier.height(20.dp))
         Button(
-            onClick = onLogin,
+            onClick = { onSubmit(email, password) },
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
@@ -112,29 +126,20 @@ fun LoginScreen(onLogin: () -> Unit) {
         ) {
             Text("Se connecter", fontWeight = FontWeight.SemiBold)
         }
-        Spacer(Modifier.height(8.dp))
-        TextButton(onClick = onLogin) {
-            Text("Entrer en mode démo", color = VioletBright, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(4.dp))
+        TextButton(onClick = onRegister) {
+            Text("Créer un compte", color = VioletBright, fontWeight = FontWeight.SemiBold)
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(4.dp))
+        TextButton(onClick = onGuest) {
+            Text("Découvrir sans compte", color = TextMuted)
+        }
+        Spacer(Modifier.height(20.dp))
         Text(
-            "v0.1 — démo locale, aucune donnée n'est envoyée",
+            "v0.1 — tes données restent sur ton téléphone",
             color = TextMuted,
             fontSize = 10.sp,
             textAlign = TextAlign.Center
         )
     }
 }
-
-@Composable
-private fun fieldColors() = TextFieldDefaults.colors(
-    focusedContainerColor = SurfaceElevated,
-    unfocusedContainerColor = SurfaceElevated,
-    focusedIndicatorColor = Color.Transparent,
-    unfocusedIndicatorColor = Color.Transparent,
-    focusedTextColor = TextPrimary,
-    unfocusedTextColor = TextPrimary,
-    cursorColor = VioletBright,
-    focusedPlaceholderColor = TextMuted,
-    unfocusedPlaceholderColor = TextMuted
-)

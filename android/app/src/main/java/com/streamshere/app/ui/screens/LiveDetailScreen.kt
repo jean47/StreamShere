@@ -23,14 +23,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -50,10 +47,10 @@ import com.streamshere.app.ui.components.GradientAvatar
 import com.streamshere.app.ui.components.IconCircle
 import com.streamshere.app.ui.components.LiveTag
 import com.streamshere.app.ui.components.NameWithBadge
+import com.streamshere.app.ui.components.authFieldColors
 import com.streamshere.app.ui.theme.CyanAccent
 import com.streamshere.app.ui.theme.NeonViolet
 import com.streamshere.app.ui.theme.OutlineSoft
-import com.streamshere.app.ui.theme.SurfaceElevated
 import com.streamshere.app.ui.theme.TextMuted
 import com.streamshere.app.ui.theme.TextPrimary
 import com.streamshere.app.ui.theme.VioletBright
@@ -63,14 +60,10 @@ fun LiveDetailScreen(live: LiveStream, state: StreamShereState, onBack: () -> Un
     var draft by remember { mutableStateOf("") }
     val chat = remember {
         mutableStateListOf(
-            "NekoStream" to "Ce clip 😂",
-            "PixelRage" to "GG pour la game !",
-            "MiloGame" to "Le setup est propre 🔥",
-            "ZenixTV" to "On tient le top 500 ce soir",
-            "LunaDream" to "Merci pour les subs 💜"
+            "Studio" to "Bienvenue dans le chat du direct !",
+            "Studio" to "Sois sympa avec tout le monde 💜"
         )
     }
-    val following = live.creator.id in state.followed
 
     Column(Modifier.fillMaxSize()) {
         Box(
@@ -106,7 +99,12 @@ fun LiveDetailScreen(live: LiveStream, state: StreamShereState, onBack: () -> Un
                         .padding(horizontal = 6.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Filled.Visibility, null, tint = Color.White, modifier = Modifier.size(10.dp))
+                    Icon(
+                        Icons.Filled.Visibility,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(10.dp)
+                    )
                     Spacer(Modifier.width(3.dp))
                     Text(live.viewers, color = Color.White, fontSize = 9.sp)
                 }
@@ -131,21 +129,10 @@ fun LiveDetailScreen(live: LiveStream, state: StreamShereState, onBack: () -> Un
                 Column(Modifier.weight(1f)) {
                     NameWithBadge(live.creator, style = MaterialTheme.typography.titleSmall)
                     Text(
-                        "${live.creator.followers} abonnés · ${live.category}",
-                        color = TextMuted,
+                        "${live.category} · en direct",
+                        color = CyanAccent,
                         fontSize = 11.sp
                     )
-                }
-                Button(
-                    onClick = { state.toggleFollow(live.creator.id) },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (following) SurfaceElevated else NeonViolet,
-                        contentColor = if (following) TextPrimary else Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-                ) {
-                    Text(if (following) "Suivi" else "Suivre", fontSize = 12.sp)
                 }
             }
         }
@@ -153,7 +140,7 @@ fun LiveDetailScreen(live: LiveStream, state: StreamShereState, onBack: () -> Un
         HorizontalDivider(color = OutlineSoft)
 
         Text(
-            "Chat du live",
+            "Chat du direct",
             color = TextPrimary,
             style = MaterialTheme.typography.titleSmall,
             modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp)
@@ -193,42 +180,22 @@ fun LiveDetailScreen(live: LiveStream, state: StreamShereState, onBack: () -> Un
                 placeholder = { Text("Écrire dans le chat…", color = TextMuted) },
                 maxLines = 3,
                 shape = CircleShape,
-                colors = TextFieldDefaults.colors(
-                    focusedContainerColor = SurfaceElevated,
-                    unfocusedContainerColor = SurfaceElevated,
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent,
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
-                    cursorColor = VioletBright,
-                    focusedPlaceholderColor = TextMuted,
-                    unfocusedPlaceholderColor = TextMuted
-                )
+                colors = authFieldColors()
             )
             Spacer(Modifier.width(8.dp))
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .background(NeonViolet, CircleShape)
-                    .then(
-                        Modifier.background(Color.Transparent)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                IconCircle(
-                    icon = Icons.AutoMirrored.Filled.Send,
-                    description = "Envoyer",
-                    onClick = {
-                        if (draft.isNotBlank()) {
-                            chat.add("Toi" to draft.trim())
-                            draft = ""
-                        }
-                    },
-                    size = 44.dp,
-                    background = NeonViolet,
-                    tint = Color.White
-                )
-            }
+            IconCircle(
+                icon = Icons.AutoMirrored.Filled.Send,
+                description = "Envoyer",
+                onClick = {
+                    if (draft.isNotBlank()) {
+                        chat.add(state.currentUser.name to draft.trim())
+                        draft = ""
+                    }
+                },
+                size = 44.dp,
+                background = NeonViolet,
+                tint = Color.White
+            )
         }
     }
 }

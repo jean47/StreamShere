@@ -18,6 +18,7 @@ data class Post(
     val author: Creator,
     val time: String,
     val text: String,
+    val imageUri: String? = null,
     val bannerTitle: String? = null,
     val bannerSubtitle: String? = null,
     val likes: Int = 0,
@@ -31,7 +32,8 @@ data class LiveStream(
     val creator: Creator,
     val category: String,
     val viewers: String,
-    val scheduled: Boolean = false
+    val scheduled: Boolean = false,
+    val reminder: Boolean = false
 )
 
 data class Conversation(
@@ -54,15 +56,4 @@ data class Community(
     val members: String,
     val activity: String,
     val colors: List<Color> = emptyList()
-)
-
-data class Category(
-    val name: String,
-    val members: String,
-    val emoji: String
-)
-
-data class Trend(
-    val tag: String,
-    val posts: String
 )

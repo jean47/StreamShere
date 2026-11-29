@@ -44,9 +44,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamshere.app.data.LiveStream
-import com.streamshere.app.data.MockData
 import com.streamshere.app.ui.StreamShereState
 import com.streamshere.app.ui.components.GradientAvatar
+import com.streamshere.app.ui.components.GuideCard
 import com.streamshere.app.ui.components.LiveTag
 import com.streamshere.app.ui.components.ScreenHeader
 import com.streamshere.app.ui.theme.CyanAccent
@@ -59,14 +59,18 @@ import com.streamshere.app.ui.theme.TextPrimary
 import com.streamshere.app.ui.theme.VioletBright
 
 @Composable
-fun LiveScreen(state: StreamShereState, onOpenProfile: () -> Unit, onWatch: (String) -> Unit) {
+fun LiveScreen(
+    state: StreamShereState,
+    onOpenProfile: () -> Unit,
+    onOpenExplore: () -> Unit,
+    onWatch: (String) -> Unit
+) {
     var tab by remember { mutableStateOf(0) }
-    val tabs = listOf("En cours", "À venir", "Suivis")
-    val lives = when (tab) {
-        0 -> MockData.lives.filter { !it.scheduled }
-        1 -> MockData.lives.filter { it.scheduled }
-        else -> MockData.lives.filter { it.creator.id in state.followed }
-    }
+    var scheduleDialog by remember { mutableStateOf(false) }
+    val tabs = listOf("En cours", "À venir")
+    val liveNow = state.lives.filter { !it.scheduled }
+    val upcoming = state.lives.filter { it.scheduled }
+    val shown = if (tab == 0) liveNow else upcoming
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -77,7 +81,8 @@ fun LiveScreen(state: StreamShereState, onOpenProfile: () -> Unit, onWatch: (Str
             ScreenHeader(
                 title = "Live",
                 subtitle = "Suis tes créateurs en direct",
-                onProfile = onOpenProfile
+                onProfile = onOpenProfile,
+                avatar = state.currentUser
             )
         }
         item {
@@ -98,31 +103,85 @@ fun LiveScreen(state: StreamShereState, onOpenProfile: () -> Unit, onWatch: (Str
                 }
             }
         }
-        if (lives.isEmpty()) {
+        item {
+            Button(
+                onClick = { scheduleDialog = true },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = SurfaceElevated,
+                    contentColor = TextPrimary
+                ),
+                border = BorderStroke(1.dp, OutlineSoft)
+            ) {
+                Text("Programmer un direct", fontSize = 13.sp)
+            }
+        }
+        if (shown.isEmpty()) {
             item {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        "Aucun direct ici pour le moment.\nSuis des créateurs pour les retrouver.",
-                        color = TextMuted,
-                        style = MaterialTheme.typography.bodyMedium
+                if (tab == 0) {
+                    GuideCard(
+                        emoji = "🔴",
+                        title = "Aucun direct en cours",
+                        text = "Programme un direct : il apparaîtra dans « À venir », puis ici quand tu le démarres.",
+                        steps = listOf(
+                            "Appuie sur « Programmer un direct »",
+                            "Retrouve-le dans l'onglet « À venir »",
+                            "Démarre-le pour le voir en cours"
+                        )
+                    )
+                } else {
+                    GuideCard(
+                        emoji = "🗓️",
+                        title = "Aucun direct programmé",
+                        text = "Les directs annoncés à l'avance s'affichent ici avec leur catégorie.",
+                        actionLabel = "Programmer un direct",
+                        onAction = { scheduleDialog = true }
                     )
                 }
             }
         } else {
-            items(lives, key = { it.id }) { live ->
-                LiveCard(live = live, onWatch = { onWatch(live.id) })
+            items(shown, key = { it.id }) { live ->
+                LiveCard(
+                    live = live,
+                    onWatch = { onWatch(live.id) },
+                    onReminder = { state.toggleReminder(live.id) },
+                    onStart = { state.startLive(live.id) }
+                )
             }
         }
+        item {
+            GuideCard(
+                emoji = "💬",
+                title = "Le chat du direct",
+                text = "Ouvre un direct en cours pour regarder et écrire dans le chat avec les autres spectateurs.",
+                actionLabel = "Explorer les créateurs",
+                onAction = onOpenExplore
+            )
+        }
+    }
+
+    if (scheduleDialog) {
+        ScheduleLiveDialog(
+            onDismiss = { scheduleDialog = false },
+            onConfirm = { title, category ->
+                state.scheduleLive(title, category)
+                scheduleDialog = false
+                tab = 1
+            }
+        )
     }
 }
 
 @Composable
-private fun LiveCard(live: LiveStream, onWatch: () -> Unit) {
+private fun LiveCard(
+    live: LiveStream,
+    onWatch: () -> Unit,
+    onReminder: () -> Unit,
+    onStart: () -> Unit
+) {
     Surface(
         shape = RoundedCornerShape(22.dp),
         color = SurfaceDark,
@@ -158,7 +217,21 @@ private fun LiveCard(live: LiveStream, onWatch: () -> Unit) {
                         )
                     } else {
                         LiveTag()
-                        ViewersTag(live.viewers)
+                        Row(
+                            modifier = Modifier
+                                .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Filled.Visibility,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(10.dp)
+                            )
+                            Spacer(Modifier.width(3.dp))
+                            Text(live.viewers, color = Color.White, fontSize = 9.sp)
+                        }
                     }
                 }
                 Box(
@@ -176,57 +249,59 @@ private fun LiveCard(live: LiveStream, onWatch: () -> Unit) {
                     )
                 }
             }
-            Row(
-                modifier = Modifier.padding(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                GradientAvatar(live.creator, 40.dp)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        live.title,
-                        color = TextPrimary,
-                        style = MaterialTheme.typography.titleSmall,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        "${live.creator.name} · ${live.category}",
-                        color = TextMuted,
-                        fontSize = 11.sp
-                    )
+            Column(Modifier.padding(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GradientAvatar(live.creator, 40.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            live.title,
+                            color = TextPrimary,
+                            style = MaterialTheme.typography.titleSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "${live.creator.name} · ${live.category}",
+                            color = TextMuted,
+                            fontSize = 11.sp
+                        )
+                    }
                 }
-                Button(
-                    onClick = onWatch,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (live.scheduled) SurfaceElevated else NeonViolet,
-                        contentColor = if (live.scheduled) TextPrimary else Color.White
-                    ),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Text(if (live.scheduled) "Rappel" else "Regarder", fontSize = 12.sp)
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (live.scheduled) {
+                        Button(
+                            onClick = onReminder,
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (live.reminder) NeonViolet else SurfaceElevated,
+                                contentColor = if (live.reminder) Color.White else TextPrimary
+                            )
+                        ) {
+                            Text(if (live.reminder) "Rappel activé" else "Me rappeler", fontSize = 12.sp)
+                        }
+                        Button(
+                            onClick = onStart,
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NeonViolet)
+                        ) {
+                            Text("Démarrer", fontSize = 12.sp)
+                        }
+                    } else {
+                        Button(
+                            onClick = onWatch,
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NeonViolet)
+                        ) {
+                            Text("Regarder", fontSize = 12.sp)
+                        }
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ViewersTag(viewers: String) {
-    Row(
-        modifier = Modifier
-            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 6.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            Icons.Filled.Visibility,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(10.dp)
-        )
-        Spacer(Modifier.width(3.dp))
-        Text(viewers, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Medium)
     }
 }
