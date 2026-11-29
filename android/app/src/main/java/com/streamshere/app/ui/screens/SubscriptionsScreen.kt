@@ -1,0 +1,273 @@
+package com.streamshere.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.streamshere.app.billing.BundleSettings
+import com.streamshere.app.billing.CreatorTier
+import com.streamshere.app.billing.DiscountEngine
+import com.streamshere.app.billing.Grade
+import com.streamshere.app.ui.components.SoonBadge
+import com.streamshere.app.ui.theme.CyanAccent
+import com.streamshere.app.ui.theme.GoldBadge
+import com.streamshere.app.ui.theme.NeonViolet
+import com.streamshere.app.ui.theme.SurfaceDark
+import com.streamshere.app.ui.theme.SurfaceElevated
+import com.streamshere.app.ui.theme.TextMuted
+import com.streamshere.app.ui.theme.TextPrimary
+
+/**
+ * Vitrine des abonnements combinés. Lecture seule : aucun paiement n'est
+ * possible dans cette version, l'offre est annoncée pour la suite.
+ */
+@Composable
+fun SubscriptionsScreen(onBack: () -> Unit) {
+    // Projection d'affichage du tarif annoncé (10 %), jamais un réglage actif.
+    val announced = BundleSettings(enabled = true, discountEnabled = true)
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Retour",
+                        tint = TextPrimary
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("Abonnements", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
+                    Text("Grades et soutien aux créateurs", color = TextMuted, fontSize = 11.sp)
+                }
+                SoonBadge()
+            }
+        }
+
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(GoldBadge.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                    .padding(14.dp)
+            ) {
+                Column {
+                    Text(
+                        "Les paiements sont désactivés",
+                        color = GoldBadge,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Cette rubrique arrive dans une prochaine version. Les tarifs affichés sont ceux annoncés, " +
+                            "aucun achat ne peut être effectué depuis l'application.",
+                        color = TextMuted,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
+
+        item { SectionTitle("Mon grade StreamShere") }
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SurfaceDark, RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PriceHeader(first = "Grade", second = "Mensuel", third = "Annuel")
+                Grade.entries.forEach { grade ->
+                    PriceRow(
+                        label = grade.label,
+                        first = grade.monthly.formatFr(),
+                        second = grade.yearly.formatFr(),
+                        highlight = grade == Grade.FREE
+                    )
+                }
+            }
+        }
+
+        item {
+            Text(
+                "Ton grade actuel : Gratuit. Premium retire les publicités StreamSphere, ajoute les insignes " +
+                    "et ouvre la réduction sur les abonnements éligibles.",
+                color = TextMuted,
+                fontSize = 11.sp
+            )
+        }
+
+        item { SectionTitle("Abonnements créateurs") }
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SurfaceDark, RoundedCornerShape(14.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                PriceHeader(first = "Niveau", second = "Normal", third = "Avec Premium")
+                CreatorTier.entries.forEach { tier ->
+                    PriceRow(
+                        label = tier.label,
+                        first = tier.monthly.formatFr(),
+                        second = DiscountEngine.priceFor(tier, Grade.PREMIUM, announced).formatFr(),
+                        highlight = false,
+                        accent = CyanAccent
+                    )
+                }
+            }
+        }
+
+        item {
+            Text(
+                "La réduction de 10 % porte sur l'abonnement au créateur, jamais sur ton grade. " +
+                    "Elle est financée par StreamShere : le créateur garde sa rémunération sur le tarif normal.",
+                color = TextMuted,
+                fontSize = 11.sp
+            )
+        }
+
+        item { SectionTitle("Exemple combiné") }
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SurfaceElevated, RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                ExampleRow("Premium", Grade.PREMIUM.monthly.formatFr())
+                ExampleRow("Abonnement Fan", CreatorTier.FAN.monthly.formatFr())
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                        .background(NeonViolet.copy(alpha = 0.25f), RoundedCornerShape(1.dp))
+                        .height(1.dp)
+                )
+                ExampleRow("Prix normal", "8,98 €", muted = true)
+                ExampleRow("Prix combiné Premium", "8,68 €", accent = CyanAccent)
+                ExampleRow("Économie", "0,30 € par mois", accent = GoldBadge)
+            }
+        }
+
+        item { SectionTitle("Ce qui arrivera") }
+        item {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SurfaceDark, RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    "Mes abonnements : grade, abonnements créateurs, échéances",
+                    "Mes factures et mes moyens de paiement",
+                    "Résilier un abonnement sans toucher aux autres",
+                    "Espace créateur : abonnés, revenus, versements",
+                    "Centre de contrôle réservé au fondateur"
+                ).forEach { line ->
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text("•", color = NeonViolet, fontSize = 13.sp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(line, color = TextPrimary, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        item {
+            Text(
+                "Aucun moyen de paiement n'est enregistré dans cette version. " +
+                    "L'ouverture commerciale demandera une autorisation explicite du fondateur.",
+                color = TextMuted,
+                fontSize = 10.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, color = TextPrimary, style = MaterialTheme.typography.titleMedium)
+}
+
+@Composable
+private fun PriceHeader(first: String, second: String, third: String) {
+    Row(Modifier.fillMaxWidth()) {
+        Text(first, color = TextMuted, fontSize = 10.sp, modifier = Modifier.weight(1.4f))
+        Text(second, color = TextMuted, fontSize = 10.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+        Text(third, color = TextMuted, fontSize = 10.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+    }
+}
+
+@Composable
+private fun PriceRow(
+    label: String,
+    first: String,
+    second: String,
+    highlight: Boolean,
+    accent: androidx.compose.ui.graphics.Color = TextPrimary
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.weight(1.4f), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            if (highlight) {
+                Spacer(Modifier.width(6.dp))
+                SoonBadge("Actuel")
+            }
+        }
+        Text(first, color = TextPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+        Text(second, color = accent, fontSize = 12.sp, modifier = Modifier.weight(1f), textAlign = TextAlign.End)
+    }
+}
+
+@Composable
+private fun ExampleRow(
+    label: String,
+    value: String,
+    muted: Boolean = false,
+    accent: androidx.compose.ui.graphics.Color = TextPrimary
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            color = if (muted) TextMuted else TextPrimary,
+            fontSize = 12.sp,
+            modifier = Modifier.weight(1f)
+        )
+        Text(value, color = if (muted) TextMuted else accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}

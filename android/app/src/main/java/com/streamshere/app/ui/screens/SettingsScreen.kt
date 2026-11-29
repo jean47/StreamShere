@@ -48,6 +48,7 @@ fun SettingsScreen(
     updateMessage: String?,
     onTutorial: () -> Unit,
     onOpenRoles: () -> Unit,
+    onOpenSubscriptions: () -> Unit,
     onLogout: () -> Unit
 ) {
     Column(
@@ -88,6 +89,11 @@ fun SettingsScreen(
                 subtitle = "Partager ton statut en ligne",
                 checked = state.activityVisible,
                 onChange = { state.applyActivityVisibility(it) }
+            )
+            SettingsAction(
+                title = "Abonnements — Prochainement",
+                subtitle = "Grades Premium et soutien aux créateurs, paiements désactivés",
+                onClick = onOpenSubscriptions
             )
             SettingsAction(
                 title = "Rechercher une mise à jour",

@@ -54,6 +54,7 @@ import com.streamshere.app.ui.screens.OnboardingScreen
 import com.streamshere.app.ui.screens.ProfileScreen
 import com.streamshere.app.ui.screens.RegisterScreen
 import com.streamshere.app.ui.screens.SettingsScreen
+import com.streamshere.app.ui.screens.SubscriptionsScreen
 import com.streamshere.app.ui.screens.VerifyScreen
 import com.streamshere.app.ui.theme.DeepSpace
 import com.streamshere.app.ui.theme.NeonViolet
@@ -254,6 +255,9 @@ fun StreamShereApp() {
             composable("roles") {
                 AppRolesScreen(state = state, onBack = { navController.popBackStack() })
             }
+            composable("subscriptions") {
+                SubscriptionsScreen(onBack = { navController.popBackStack() })
+            }
             composable("profile") {
                 ProfileScreen(
                     state = state,
@@ -283,6 +287,7 @@ fun StreamShereApp() {
                     updateMessage = updateMessage,
                     onTutorial = { navController.navigate("onboarding") },
                     onOpenRoles = { navController.navigate("roles") },
+                    onOpenSubscriptions = { navController.navigate("subscriptions") },
                     onLogout = {
                         auth.signOut()
                         navController.navigate("login") {

@@ -46,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.streamshere.app.R
 import com.streamshere.app.data.Creator
 import com.streamshere.app.data.Post
 import com.streamshere.app.ui.compactCount
@@ -70,24 +72,14 @@ import com.streamshere.app.ui.theme.TextMuted
 import com.streamshere.app.ui.theme.TextPrimary
 import com.streamshere.app.ui.theme.VioletBright
 
+/** Logo néon : même image que l'icône de lancement, halo compris. */
 @Composable
 fun StreamShereLogo(size: Dp = 36.dp) {
-    Box(
-        modifier = Modifier
-            .size(size)
-            .background(
-                Brush.linearGradient(listOf(NeonViolet, CyanAccent)),
-                RoundedCornerShape(size * 0.3f)
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "S",
-            color = Color.White,
-            fontWeight = FontWeight.Black,
-            fontSize = (size.value * 0.55f).sp
-        )
-    }
+    Image(
+        painter = painterResource(R.drawable.logo_neon),
+        contentDescription = "StreamShere",
+        modifier = Modifier.size(size)
+    )
 }
 
 @Composable

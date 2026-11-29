@@ -1,6 +1,6 @@
 {
-  "version": "0.4.1",
-  "versionCode": 5,
-  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.4.1/StreamShere-0.4.1-debug.apk",
-  "notes": "Correctif : démarrage impossible après la mise à jour 0.4.0 quand des communautés existaient déjà (données de la 0.3 converties automatiquement)."
+  "version": "0.5.0",
+  "versionCode": 6,
+  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.5.0/StreamShere-0.5.0-debug.apk",
+  "notes": "Logo néon (icône de lancement et logo interne) et rubrique Abonnements marquée Prochainement, avec les tarifs annoncés et les paiements toujours désactivés."
 }

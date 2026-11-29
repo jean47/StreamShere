@@ -38,6 +38,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.streamshere.app.BuildConfig
 import com.streamshere.app.ui.components.ErrorBanner
 import com.streamshere.app.ui.components.StreamShereLogo
 import com.streamshere.app.ui.components.authFieldColors
@@ -136,7 +137,7 @@ fun LoginScreen(
         }
         Spacer(Modifier.height(20.dp))
         Text(
-            "v0.1 — tes données restent sur ton téléphone",
+            "v${BuildConfig.VERSION_NAME} — tes données restent sur ton téléphone",
             color = TextMuted,
             fontSize = 10.sp,
             textAlign = TextAlign.Center

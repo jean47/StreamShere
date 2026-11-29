@@ -23,6 +23,7 @@ import com.streamshere.app.ui.screens.OnboardingScreen
 import com.streamshere.app.ui.screens.ProfileScreen
 import com.streamshere.app.ui.screens.RegisterScreen
 import com.streamshere.app.ui.screens.SettingsScreen
+import com.streamshere.app.ui.screens.SubscriptionsScreen
 import com.streamshere.app.ui.screens.VerifyScreen
 import com.streamshere.app.ui.theme.StreamShereTheme
 import org.junit.Test
@@ -143,6 +144,9 @@ class ScreenshotTest {
 
     @Test
     fun settings() = capture("09-reglages") {
-        SettingsScreen(StreamShereState(), {}, {}, null, {}, {}, {})
+        SettingsScreen(StreamShereState(), {}, {}, null, {}, {}, {}, {})
     }
+
+    @Test
+    fun subscriptions() = capture("12-abonnements") { SubscriptionsScreen(onBack = {}) }
 }

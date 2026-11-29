@@ -13,11 +13,11 @@ StreamShere est un projet **indépendant**. Aucun code StreamShere ne vit dans C
 
 | Cible | État |
 | --- | --- |
-| Android | v0.4 — application locale fonctionnelle (ce dépôt) |
+| Android | v0.5 — application locale fonctionnelle (ce dépôt) |
 | Web | non commencé |
 | iOS | non commencé |
 
-## Application Android (v0.4)
+## Application Android (v0.5)
 
 Kotlin + Jetpack Compose, thème sombre noir profond / violet néon / cyan, navigation par barre inférieure.
 
@@ -73,6 +73,16 @@ Une communauté nouvellement créée place son créateur Propriétaire. La fiche
 - Les données locales sont conservées par la mise à jour.
 
 Pour publier une version : incrémenter `versionCode`/`versionName` dans `android/app/build.gradle.kts`, joindre l’APK à une release GitHub, puis mettre à jour `android/updates/latest.json` (`version`, `versionCode`, `apkUrl`, `notes`).
+
+### Logo néon
+
+Le logo existe en trois formes, toutes issues du même rendu : `ic_launcher` (carré arrondi et dégradé cyan → violet → magenta, halo compris), `ic_launcher_round` (disque), et l'icône adaptative Android 12+ (`ic_launcher_foreground` + fond `#07060E` + variante monochrome pour les icônes thématiques). L'application utilise la même image (`drawable-nodpi/logo_neon.png`) via `StreamShereLogo`, donc l'aperçu externe et le logo interne sont identiques.
+
+### Abonnements — prochainement
+
+La rubrique **Réglages → Abonnements — Prochainement** présente les tarifs annoncés : grades Gratuit / Premium 5,99 € / Creator 9,99 €, niveaux créateur Fan 2,99 € / VIP 4,99 € / Légende 9,99 €, et la réduction Premium de 10 % (2,69 / 4,49 / 8,99 €) avec l'exemple combiné du cahier des charges (8,98 € → 8,68 €).
+
+Tout est en **lecture seule** : aucun paiement, aucun moyen de paiement, aucun achat possible. Les calculs viennent du module `billing/` (Kotlin pur, 39 tests au centime) et les sept verrous de sécurité commerciale restent fermés (`BillingFlags.LOCKED`). Le plan technique est dans `docs/plan-technique-abonnements.md`.
 
 ### Captures
 
