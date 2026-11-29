@@ -151,6 +151,20 @@ Tout ce qui est demandé par Play Console est prêt dans `docs/play/` : fiche, p
 
 Les visuels se régénèrent avec `python3 scripts/play-assets.py` ; le logo avec `python3 scripts/logo-neon.py`.
 
+La politique de confidentialité existe aussi en HTML, servie par GitHub Pages (`docs/`, racine du site) : `https://jean47.github.io/StreamShere/play/politique-confidentialite.html`.
+
+### Workflow de publication
+
+`.github/workflows/android-release.yml` construit et signe l’APK et l’AAB à chaque tag `android-v*`, avec les secrets `STREAMSPHERE_KEYSTORE_*`. Il échoue si :
+
+- un secret manque ;
+- le tag ne correspond pas à `versionName` ;
+- `android/updates/latest.json` annonce une autre version ;
+- la signature ne correspond pas à l’empreinte attendue (`scripts/verify-signature.sh`) ;
+- `REQUEST_INSTALL_PACKAGES` réapparaît dans l’APK.
+
+Les fichiers restent dans l’artefact du run (`streamshere-<version>`), et sont joints à la release du tag si elle existe déjà. Lancement manuel possible via *Actions → Android — APK et AAB signés → Run workflow*.
+
 ## Structure
 
 ```
