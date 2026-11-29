@@ -2,41 +2,80 @@
 
 Réseau social autour du streaming : découvrir des créateurs, regarder des lives, rejoindre des communautés, discuter et suivre l’actualité de son univers.
 
-StreamShere est un projet **indépendant**. Aucun code StreamShere ne vit dans Camton Live, et Camton Live n’est pas modifié pour StreamShere. Camton Live reste un logiciel d’encodage et de diffusion ; StreamShere est un réseau social.
+StreamShere est un projet **indépendant**. Aucun code StreamShere ne vit dans Camton Live, et Camton Live n’est pas modifié pour StreamShere.
 
 ## Source
 
-`StreamShere.pdf` — cahier des charges v3.0 (34 pages). Six espaces :
-
-| Espace | Rôle |
-| --- | --- |
-| Explore Cyber | Découverte de créateurs et de lives |
-| LiveZone Central | Visionnage des directs et interactions |
-| Galaxy Hub | Création et gestion de communautés |
-| Connect Social | Messagerie, contacts, appels audio/vidéo |
-| Identity | Profil, identité numérique, progression |
-| Nexus | Accueil personnalisé et actualité de l’univers |
-
-Cible du cahier des charges : web, Android et iOS, sur trois ans.
+- `StreamShere.pdf` — cahier des charges v3.0 (34 pages). Six espaces : Explore Cyber, LiveZone Central, Galaxy Hub, Connect Social, Identity, Nexus.
+- `design/maquettes-1.png`, `-2.png`, `-3.png` — planches de maquettes fournies, utilisées comme référence visuelle.
 
 ## État
 
-Cadrage. Aucune ligne de code applicatif pour l’instant.
+| Cible | État |
+| --- | --- |
+| Android | v0.1 — démo locale fonctionnelle (ce dépôt) |
+| Web | non commencé |
+| iOS | non commencé |
 
-## Première étape proposée (v0.1)
+## Application Android (v0.1)
 
-Une tranche verticale web, pas les six espaces d’un coup :
+Application Kotlin + Jetpack Compose, thème sombre noir profond / violet néon / cyan, navigation par barre inférieure.
 
-- Identity : inscription, profil, avatar.
-- Nexus : fil d’actualité avec publications texte et image.
-- Abonnements, mentions J’aime, commentaires.
-- Backend Node + SQLite, session par cookie, interface en français.
+Écrans livrés :
 
-Hors périmètre v0.1 : lives, messagerie temps réel, appels, applications Android/iOS, modération avancée.
+- **Connexion** — e-mail, mot de passe, entrée en mode démo.
+- **Accueil (Nexus)** — stories, composeur de publication, tendances, fil d’actualité, mentions J’aime.
+- **Explorer (Explore Cyber)** — filtres, créateurs recommandés avec abonnement, catégories, tendances.
+- **Live (LiveZone Central)** — onglets En cours / À venir / Suivis, cartes de direct, lecteur et chat simulés.
+- **Messages (Connect Social)** — conversations, bulles, envoi de messages.
+- **Communautés (Galaxy Hub)** — mes communautés, communautés populaires, rejoindre ou quitter.
+- **Profil (Identity)** — bannière, statistiques, badges, publications, accès aux paramètres.
 
-## Décisions à prendre avant de coder
+Tout est simulé en local : pas de serveur, pas de compte réel, pas de flux vidéo. Les données de démonstration vivent dans `android/app/src/main/java/com/streamshere/app/data/MockData.kt`.
 
-1. Web d’abord, ou web et mobile dès le départ ?
-2. Node + SQLite pour démarrer, ou une autre stack est imposée ?
-3. Hébergement local pour la v0.1, ou cloud dès maintenant ?
-4. Le lien avec Camton Live reste hors périmètre tant que le réseau social n’existe pas.
+### Captures
+
+| | |
+| --- | --- |
+| ![Connexion](docs/android/01-connexion.jpg) | ![Accueil](docs/android/02-accueil.jpg) |
+| ![Explorer](docs/android/03-explorer.jpg) | ![Live](docs/android/04-live.jpg) |
+| ![Messages](docs/android/05-messages.jpg) | ![Communautés](docs/android/06-communautes.jpg) |
+| ![Profil](docs/android/07-profil.jpg) | |
+
+### Construire l’APK
+
+Prérequis : JDK 17 ou plus, Android SDK avec la plateforme 35.
+
+```bash
+cd android
+./gradlew :app:assembleDebug
+# APK : android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+Tests (formatage des compteurs, démarrage de l’activité, rendu des écrans) :
+
+```bash
+cd android
+./gradlew :app:testDebugUnitTest
+```
+
+Le test `ScreenshotTest` régénère les captures dans `android/app/build/screenshots/`.
+
+## Structure
+
+```
+android/                 application Android (Kotlin, Compose)
+  app/src/main/java/com/streamshere/app/
+    data/                modèles et données de démonstration
+    ui/                  thème, composants, écrans, navigation
+  app/src/test/          tests JVM (JUnit, Robolectric)
+design/                  planches de maquettes
+docs/android/            captures de l’application
+StreamShere.pdf          cahier des charges
+```
+
+## Décisions encore ouvertes
+
+1. Backend et comptes réels : Node + SQLite pour la v0.2, ou service hébergé ?
+2. Web : même socle visuel, ou portage Compose multiplateforme ?
+3. iOS : après la v0.2 web ?

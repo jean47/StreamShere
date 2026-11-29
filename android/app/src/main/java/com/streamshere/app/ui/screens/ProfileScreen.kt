@@ -1,0 +1,185 @@
+package com.streamshere.app.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.streamshere.app.data.MockData
+import com.streamshere.app.ui.StreamShereState
+import com.streamshere.app.ui.components.EmptyState
+import com.streamshere.app.ui.components.GradientAvatar
+import com.streamshere.app.ui.components.IconCircle
+import com.streamshere.app.ui.components.NameWithBadge
+import com.streamshere.app.ui.components.PostCard
+import com.streamshere.app.ui.components.SectionHeader
+import com.streamshere.app.ui.components.StatColumn
+import com.streamshere.app.ui.theme.CyanAccent
+import com.streamshere.app.ui.theme.NeonViolet
+import com.streamshere.app.ui.theme.OutlineSoft
+import com.streamshere.app.ui.theme.SurfaceElevated
+import com.streamshere.app.ui.theme.TextMuted
+import com.streamshere.app.ui.theme.TextPrimary
+import com.streamshere.app.ui.theme.VioletBright
+
+@Composable
+fun ProfileScreen(
+    state: StreamShereState,
+    onBack: () -> Unit,
+    onOpenSettings: () -> Unit
+) {
+    val user = state.currentUser
+    val mine = state.posts.filter { it.author.id == user.id }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(150.dp)
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF2B1B4D), NeonViolet, CyanAccent)
+                        )
+                    )
+            ) {
+                Box(Modifier.padding(12.dp)) {
+                    IconCircle(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        description = "Retour",
+                        onClick = onBack,
+                        background = Color.Black.copy(alpha = 0.35f),
+                        tint = Color.White
+                    )
+                }
+                Box(Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+                    IconCircle(
+                        icon = Icons.Filled.Settings,
+                        description = "Paramètres",
+                        onClick = onOpenSettings,
+                        background = Color.Black.copy(alpha = 0.35f),
+                        tint = Color.White
+                    )
+                }
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GradientAvatar(user, 76.dp, ring = true)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        NameWithBadge(user, style = MaterialTheme.typography.titleLarge)
+                        Text(user.handle, color = TextMuted, fontSize = 12.sp)
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(user.bio, color = TextPrimary, style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    StatColumn(mine.size.toString(), "Publications")
+                    StatColumn(user.followers, "Abonnés")
+                    StatColumn("842", "Abonnements")
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(
+                        onClick = { },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = NeonViolet)
+                    ) {
+                        Text("Modifier le profil", fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = { },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, OutlineSoft)
+                    ) {
+                        Text("Partager", fontSize = 12.sp, color = TextPrimary)
+                    }
+                }
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                SectionHeader("Badges")
+                Spacer(Modifier.height(8.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(MockData.badges) { badge ->
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = SurfaceElevated,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, OutlineSoft)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(badge.second, fontSize = 16.sp)
+                                Spacer(Modifier.width(6.dp))
+                                Text(badge.first, color = TextPrimary, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                SectionHeader("Publications")
+            }
+        }
+        if (mine.isEmpty()) {
+            item { EmptyState("Aucune publication pour l'instant.") }
+        } else {
+            items(mine, key = { it.id }) { post ->
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    PostCard(
+                        post = post,
+                        liked = post.id in state.liked,
+                        onLike = { state.toggleLike(post.id) },
+                        onAuthorClick = { }
+                    )
+                }
+            }
+        }
+    }
+}
