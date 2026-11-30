@@ -66,6 +66,9 @@ class SupabaseAuth(context: Context) {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("streamshere_supabase", Context.MODE_PRIVATE)
+    // Jetons chiffrés par le Keystore ; les autres champs (adresse, nom, échéance) ne sont
+    // pas des secrets et restent lisibles pour le diagnostic.
+    private val tokens = SecureTokenStore(context)
 
     fun signUp(email: String, password: String, name: String): SignUpResult {
         val body = JSONObject()
@@ -121,10 +124,10 @@ class SupabaseAuth(context: Context) {
     }
 
     private fun stored(): SupabaseSession? {
-        val access = prefs.getString("access_token", null) ?: return null
+        val access = tokens.get("access_token") ?: return null
         return SupabaseSession(
             accessToken = access,
-            refreshToken = prefs.getString("refresh_token", null),
+            refreshToken = tokens.get("refresh_token"),
             userId = prefs.getString("user_id", "").orEmpty(),
             email = prefs.getString("email", "").orEmpty(),
             name = prefs.getString("name", "").orEmpty(),
@@ -133,9 +136,9 @@ class SupabaseAuth(context: Context) {
     }
 
     private fun store(session: SupabaseSession) {
+        tokens.put("access_token", session.accessToken)
+        tokens.put("refresh_token", session.refreshToken)
         prefs.edit()
-            .putString("access_token", session.accessToken)
-            .putString("refresh_token", session.refreshToken)
             .putString("user_id", session.userId)
             .putString("email", session.email)
             .putString("name", session.name)
@@ -144,6 +147,7 @@ class SupabaseAuth(context: Context) {
     }
 
     private fun clear() {
+        tokens.clear()
         prefs.edit().clear().apply()
     }
 

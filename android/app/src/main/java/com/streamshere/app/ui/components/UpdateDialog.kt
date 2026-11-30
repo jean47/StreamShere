@@ -36,9 +36,8 @@ fun UpdateDialog(
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Le téléchargement s'ouvre dans ton navigateur. Une fois l'APK téléchargé, " +
-                        "ouvre-le depuis tes téléchargements pour installer la mise à jour : " +
-                        "tu gardes tes données.",
+                    "StreamShere télécharge la mise à jour et vérifie son empreinte SHA-256 " +
+                        "avant de lancer l'installation. Tu gardes tes données.",
                     color = TextMuted,
                     fontSize = 11.sp
                 )

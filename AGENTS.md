@@ -146,6 +146,18 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - Aide / FAQ : `ui/content/HelpContent.kt` uniquement, plus la section correspondante de `docs/faq` s'il en existe une.
 - `ContentTest` échoue si une question n'a pas de réponse, si une section obligatoire de la politique disparaît, ou si l'adresse de support est invalide.
 
+## Sécurité (0.9.7)
+
+- `auth/TokenCipher.kt` : AES-GCM, clé AES-256 dans l'AndroidKeyStore (alias `streamshere_tokens`). La clé ne sort jamais de l'appareil et n'est pas sauvegardée.
+- `auth/SecureTokenStore.kt` : seuls `access_token` et `refresh_token` passent par lui (préfixe `v1:` dans `streamshere_supabase`). Les autres champs restent en clair, ils ne sont pas secrets. Une valeur 0.9.6 en clair est relue puis réécrite chiffrée : aucune déconnexion lors de la mise à jour. Un bloc illisible est effacé, jamais rendu.
+- Si le Keystore est indisponible, `cipher` vaut `null` et les jetons restent en clair (`isEncrypted` = false) : mieux vaut une session qui survit qu'une déconnexion forcée.
+- `allowBackup="false"` + `res/xml/data_extraction_rules.xml` : ni sauvegarde cloud ni transfert d'appareil, puisque la clé de déchiffrement ne suit pas.
+- `update/Sha256.kt` + `update/UpdateService.kt` : l'APK est téléchargé par l'application, haché, comparé au champ `sha256` de `updates/latest.json`, puis installé via `FileProvider`. Sans empreinte valide, l'installation est refusée. `REQUEST_INSTALL_PACKAGES` n'est donc acceptable **que** tant que cette vérification existe ; `PermissionsTest` fige la contrepartie.
+- Le manifeste d'update est lu depuis la branche `main` : ne jamais y publier un `latest.json` qui désigne une release inexistante.
+- `server/rate-limit.mjs` : fenêtre fixe en mémoire. Clé = identifiant du compte (pas l'IP), 5 créations de session par heure par défaut (`SESSION_RATE_LIMIT`, `SESSION_RATE_WINDOW_MS`). nginx ajoute une limite par IP.
+- `server/index.mjs` écoute sur `HOST` (défaut `127.0.0.1`). En conteneur, `HOST=0.0.0.0` et `expose` — jamais `ports` : le 8787 ne doit pas être joignable depuis l'hôte.
+- `server/docker-compose.yml` + `server/nginx/streamshere.conf` : nginx publie 80/443, `client_max_body_size 64k`, HSTS, webhooks peu limités (Stripe doit pouvoir réessayer), création de session limitée à 6 req/min par IP.
+
 ## Feuille de route
 
 - Bêta **locale** (sans serveur) assumée pour les tests internes : c'est l'état actuel, et c'est suffisant pour cette phase.

@@ -1,0 +1,50 @@
+# Architecture : nginx expose 80/443, le serveur de paiement n'est joignable que depuis
+# le réseau Docker. `expose` publie le port aux autres conteneurs sans le publier sur
+# l'hôte — c'est la différence avec `ports`, et c'est ce qui interdit tout accès direct
+# au 8787 depuis Internet.
+services:
+  paiements:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - ./payments.env
+    environment:
+      HOST: 0.0.0.0
+      DATA_FILE: /data/payments.json
+    expose:
+      - "8787"
+    volumes:
+      - paiements-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/v1/shop/plans').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      paiements:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/streamshere.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/certs:/etc/nginx/certs:ro
+      - nginx-cache:/var/cache/nginx
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  paiements-data:
+  nginx-cache:

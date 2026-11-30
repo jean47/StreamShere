@@ -38,11 +38,12 @@ function signatureMatches(secret, header, body, now) {
   return timingSafeEqual(expected, received)
 }
 
-function send(res, status, payload) {
+function send(res, status, payload, headers = {}) {
   const body = JSON.stringify(payload)
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
-    'content-length': Buffer.byteLength(body)
+    'content-length': Buffer.byteLength(body),
+    ...headers
   })
   res.end(body)
 }
@@ -75,6 +76,7 @@ export function createPaymentsServer({
   provider = null,
   store = null,
   verifier = null,
+  rateLimiter = null,
   now = () => Date.now(),
   devMode = true
 } = {}) {
@@ -125,6 +127,26 @@ export function createPaymentsServer({
   async function handleSession(req, res) {
     const user = await authenticate(req)
     if (!user) return fail(res, 401, 'unauthorized', 'Jeton manquant ou invalide.')
+
+    // Une session = un appel au prestataire = un objet créé chez lui. Sans limite, un script
+    // authentifié peut en fabriquer des milliers. La clé est l'utilisateur, pas l'IP : un
+    // utilisateur derrière un NAT partagé ne doit pas bloquer ses voisins.
+    if (rateLimiter) {
+      const verdict = rateLimiter.check(`session:${user.userId}`)
+      if (!verdict.allowed) {
+        return send(
+          res,
+          429,
+          {
+            error: {
+              code: 'rate_limited',
+              message: `Trop de tentatives de paiement. Réessaie dans ${verdict.retryAfterSeconds} s.`
+            }
+          },
+          { 'retry-after': String(verdict.retryAfterSeconds) }
+        )
+      }
+    }
 
     let body
     try {

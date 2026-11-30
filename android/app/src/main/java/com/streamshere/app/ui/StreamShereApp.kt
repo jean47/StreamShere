@@ -122,8 +122,21 @@ fun StreamShereApp() {
         UpdateDialog(
             info = info,
             onDownload = {
-                updateService.openDownloadPage(info)
                 update = null
+                scope.launch {
+                    updateMessage = "Téléchargement et vérification de la mise à jour…"
+                    updateService.downloadAndVerify(info)
+                        .onSuccess { file ->
+                            updateMessage = if (updateService.install(file)) {
+                                "Mise à jour vérifiée. Confirme l'installation dans la fenêtre d'Android."
+                            } else {
+                                "Installation impossible : autorise StreamShere à installer des applications."
+                            }
+                        }
+                        .onFailure { error ->
+                            updateMessage = error.message ?: "Téléchargement impossible."
+                        }
+                }
             },
             onDismiss = { update = null }
         )

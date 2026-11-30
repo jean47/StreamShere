@@ -241,3 +241,48 @@ Et côté application : remplir les champs juridiques, puis lever `Shop.availabl
 | Prestataire de paiement | commission au prélèvement, pas d'abonnement fixe chez Stripe |
 
 Soit moins de 15 € par mois pour faire tourner la boutique — le vrai coût, c'est le compte marchand et la mise en conformité.
+
+## 8. Variante Docker + nginx (0.9.7)
+
+Les sections 4 et 5 décrivent une installation systemd. La variante ci-dessous isole le
+serveur dans un conteneur et laisse nginx tenir l'exposition publique. Choisis l'une **ou**
+l'autre, pas les deux : deux processus sur le port 8787 se disputeraient le port.
+
+```bash
+# sur le VPS, dans le dossier du dépôt
+cd server
+cp .env.example payments.env      # puis renseigner les valeurs réelles
+chmod 600 payments.env            # secrets lisibles par root seulement
+
+# certificat d'abord : certbot a besoin du port 80, que nginx n'occupe pas encore
+sudo apt install -y certbot
+sudo certbot certonly --standalone -d api.streamshere.app
+sudo mkdir -p nginx/certs
+sudo cp /etc/letsencrypt/live/api.streamshere.app/fullchain.pem nginx/certs/
+sudo cp /etc/letsencrypt/live/api.streamshere.app/privkey.pem  nginx/certs/
+sudo chown -R $USER nginx/certs
+
+docker compose up -d --build
+docker compose ps
+```
+
+**Le port 8787 ne doit jamais être publié.** `docker-compose.yml` utilise `expose`, pas
+`ports`. Vérification :
+
+```bash
+ss -tlnp | grep -E ':(80|443|8787)\b'   # 8787 ne doit pas apparaître
+curl -sS https://api.streamshere.app/v1/shop/plans | head -c 200
+```
+
+`payments.env` porte les mêmes variables que la section 4, plus `HOST=0.0.0.0`
+(déjà posé par compose) et, si besoin, `SESSION_RATE_LIMIT` / `SESSION_RATE_WINDOW_MS`.
+Le fichier de données vit dans le volume `paiements-data` : c'est lui qu'il faut sauvegarder.
+
+```bash
+docker compose exec paiements node -e "console.log(process.env.DATA_FILE)"
+docker run --rm -v server_paiements-data:/data -v $PWD:/sortie alpine \
+  tar czf /sortie/sauvegarde-paiements.tgz -C /data .
+```
+
+Renouvellement du certificat : `certbot renew` puis copie des deux fichiers et
+`docker compose restart nginx`. Un cron mensuel suffit.

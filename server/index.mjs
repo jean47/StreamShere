@@ -2,8 +2,13 @@ import { createPaymentsServer } from './payments.mjs'
 import { createStripeProvider } from './stripe-provider.mjs'
 import { createJsonStore } from './storage.mjs'
 import { createJwtVerifier } from './auth.mjs'
+import { createRateLimiter } from './rate-limit.mjs'
 
 const port = Number(process.env.PORT ?? 8787)
+// 127.0.0.1 par défaut : le processus n'est joignable que par le reverse proxy de la même
+// machine. En conteneur, le proxy est un autre conteneur : il faut HOST=0.0.0.0, mais alors
+// le port n'est jamais publié sur l'hôte (voir docker-compose.yml, `expose` et non `ports`).
+const host = process.env.HOST ?? '127.0.0.1'
 const devMode = process.env.DEV_MODE === '1'
 const stripeKey = process.env.STRIPE_SECRET_KEY
 const stripeWebhookSecret = process.env.STRIPE_WEBHOOK_SECRET
@@ -72,16 +77,24 @@ const provider = stripeKey
 const dataFile = process.env.DATA_FILE ?? new URL('./payments.json', import.meta.url).pathname
 const store = createJsonStore({ path: dataFile })
 
+// Cinq créations de session par heure et par compte : large pour un humain qui se trompe
+// de carte, dérisoire pour un script. nginx applique en plus sa propre limite par IP.
+const sessionLimiter = createRateLimiter({
+  limit: Number(process.env.SESSION_RATE_LIMIT ?? 5),
+  windowMs: Number(process.env.SESSION_RATE_WINDOW_MS ?? 3_600_000)
+})
+
 const { server } = createPaymentsServer({
   webhookSecret: devWebhookSecret ?? stripeWebhookSecret,
   provider,
   store,
   verifier,
+  rateLimiter: sessionLimiter,
   devMode: !verifier
 })
 
-server.listen(port, () => {
-  console.log(`Paiements StreamShere — http://localhost:${port} (mode développement)`)
+server.listen(port, host, () => {
+  console.log(`Paiements StreamShere — écoute sur ${host}:${port}${devMode ? ' (banc d\'essai)' : ''}`)
   console.log(
     provider
       ? `Prestataire : Stripe — ${Object.keys(priceIdsFromEnv()).length} prix préenregistrés, ` +
