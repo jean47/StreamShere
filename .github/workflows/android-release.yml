@@ -168,9 +168,11 @@ jobs:
           # versionCode ou une URL figés sur un autre binaire enverraient les utilisateurs
           # vers un APK qui n'est pas celui-ci.
           version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts | head -1)
+          version_code=$(sed -n 's/.*versionCode = \([0-9][0-9]*\).*/\1/p' android/app/build.gradle.kts | head -1)
           node scripts/verify-update-manifest.mjs \
             --manifest android/updates/latest.json \
-            --version "$version"
+            --version "$version" \
+            --version-code "$version_code"
 
       - name: Nommer les fichiers
         run: |
