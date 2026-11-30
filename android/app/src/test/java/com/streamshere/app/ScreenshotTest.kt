@@ -30,6 +30,7 @@ import com.streamshere.app.ui.screens.BundleAdminScreen
 import com.streamshere.app.ui.screens.CreatorSubscribersScreen
 import com.streamshere.app.ui.screens.MySubscriptionsScreen
 import com.streamshere.app.ui.screens.AppearanceScreen
+import com.streamshere.app.ui.screens.LegalScreen
 import com.streamshere.app.ui.screens.ShopScreen
 import com.streamshere.app.ui.screens.NotificationsScreen
 import com.streamshere.app.ui.screens.OffersScreen
@@ -162,7 +163,17 @@ class ScreenshotTest {
     fun editProfile() = capture("08-profil-edition") { EditProfileScreen(StreamShereState(), {}) }
 
     @Test
-    fun shop() = capture("23-boutique") { ShopScreen({}) }
+    fun shop() = capture("23-boutique") { ShopScreen({}, {}) }
+
+    @Test
+    fun legalIndex() = capture("24-conditions") {
+        LegalScreen(documentId = null, onBack = {}, onOpenDocument = {})
+    }
+
+    @Test
+    fun legalCgv() = capture("25-cgv") {
+        LegalScreen(documentId = "cgv", onBack = {}, onOpenDocument = {})
+    }
 
     @Test
     fun appearance() = capture("21-apparence") {
@@ -180,7 +191,7 @@ class ScreenshotTest {
 
     @Test
     fun settings() = capture("09-reglages") {
-        SettingsScreen(StreamShereState(), {}, {}, null, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        SettingsScreen(StreamShereState(), {}, {}, null, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
     private fun billing(): BillingState =

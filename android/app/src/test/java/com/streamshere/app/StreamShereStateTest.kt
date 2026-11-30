@@ -58,14 +58,14 @@ class StreamShereStateTest {
     @Test
     fun les_tarifs_de_la_boutique_viennent_du_catalogue() {
         val premium = Shop.plans().first { it.id == "premium" }
-        assertEquals("5,99 € / mois", premium.monthly)
-        assertEquals("59,99 € / an", premium.yearly)
+        assertEquals("5,99 € / mois TTC", premium.monthly)
+        assertEquals("59,99 € / an TTC", premium.yearly)
 
         val free = Shop.plans().first { it.id == "free" }
         assertEquals("Inclus", free.monthly)
 
         assertEquals(3, Shop.creatorTiers().size)
-        assertEquals("2,99 € / mois", Shop.creatorTiers().first().monthly)
+        assertEquals("2,99 € / mois TTC", Shop.creatorTiers().first().monthly)
     }
 
     @Test

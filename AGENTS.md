@@ -44,6 +44,14 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - `updateCommunity(id, nom, description, imagePath)` : fondateur et admins seulement, renvoie `false` sinon. Un nom vide conserve l'ancien. `updateCommunityDescription` reste un raccourci.
 - L'image est une copie locale (`LocalImages`, dossier `files/identity`), affichée à la place du dégradé dans l'en-tête.
 
+## Textes juridiques et ouverture de la boutique (0.9.5)
+
+- `billing/Legal.kt` : quatre documents (CGV, mentions légales, rétractation, données de paiement). Ce sont des **modèles** avec champs `[ENTRE CROCHETS]` ; `Legal.placeholders()` les liste et `Legal.isComplete` reste faux tant qu'il en reste.
+- `billing/ShopReadiness.kt` : sept conditions à réunir avant d'ouvrir la vente. `canOpen()` est faux si une seule manque — c'est le garde-fou qui empêche d'activer la vente par simple bascule d'un booléen.
+- `ui/screens/LegalScreen.kt` : index + détail, routes `legal` et `legal/{docId}`, entrée dans les réglages et depuis la boutique.
+- Prix affichés « TTC » partout (exigence française) ; test dédié.
+- `LegalAndReadinessTest` inclut un garde-fou qui échoue si un motif de clé (`sk_live_`, `whsec_`, `BEGIN PRIVATE KEY`…) apparaît dans `src/main/java`.
+
 ## Serveur de paiement (`server/`)
 
 - Node pur, zéro dépendance : `payments.mjs` (logique + `createPaymentsServer`), `index.mjs` (entrée), `payments.test.mjs` (12 tests via `node --test`).

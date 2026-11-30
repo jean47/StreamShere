@@ -43,8 +43,8 @@ object Shop {
                 Grade.PREMIUM -> "Badge, thèmes exclusifs et priorité sur les directs"
                 Grade.CREATOR -> "Abonnés payants, statistiques et rôle créateur"
             },
-            monthly = if (grade.monthly.cents == 0L) "Inclus" else "${grade.monthly.formatFr()} / mois",
-            yearly = if (grade.yearly.cents == 0L) null else "${grade.yearly.formatFr()} / an",
+            monthly = if (grade.monthly.cents == 0L) "Inclus" else "${grade.monthly.formatFr()} / mois TTC",
+            yearly = if (grade.yearly.cents == 0L) null else "${grade.yearly.formatFr()} / an TTC",
             perks = perksFor(grade),
             available = false
         )
@@ -55,7 +55,7 @@ object Shop {
             id = tier.name.lowercase(),
             title = tier.label,
             subtitle = "Abonnement à un créateur",
-            monthly = "${tier.monthly.formatFr()} / mois",
+            monthly = "${tier.monthly.formatFr()} / mois TTC",
             yearly = null,
             perks = emptyList(),
             available = false

@@ -1,6 +1,6 @@
 {
-  "version": "0.9.4",
-  "versionCode": 17,
-  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.9.4/StreamShere-0.9.4.apk",
-  "notes": "Boutique en vitrine : formules et tarifs affichés, ouverture prochaine, abonnements non actifs."
+  "version": "0.9.5",
+  "versionCode": 18,
+  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.9.5/StreamShere-0.9.5.apk",
+  "notes": "CGV, mentions légales, rétractation et données de paiement ; liste des conditions à réunir avant l'ouverture de la boutique."
 }

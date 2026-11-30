@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamshere.app.billing.Shop
 import com.streamshere.app.billing.ShopPlan
+import com.streamshere.app.billing.ShopReadiness
 import com.streamshere.app.billing.ShopStatus
 import com.streamshere.app.ui.components.IconCircle
 import com.streamshere.app.ui.theme.CyanAccent
@@ -42,7 +43,7 @@ import com.streamshere.app.ui.theme.TextMuted
 import com.streamshere.app.ui.theme.TextPrimary
 
 @Composable
-fun ShopScreen(onBack: () -> Unit) {
+fun ShopScreen(onBack: () -> Unit, onOpenLegal: () -> Unit = {}) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 28.dp),
@@ -87,6 +88,13 @@ fun ShopScreen(onBack: () -> Unit) {
                         color = TextMuted,
                         fontSize = 11.sp
                     )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Conditions réunies avant ouverture : ${ShopReadiness.progress()}",
+                        color = GoldBadge,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
         }
@@ -100,6 +108,62 @@ fun ShopScreen(onBack: () -> Unit) {
         item { SectionLabel("Abonnements aux créateurs") }
         items(Shop.creatorTiers().size) { index ->
             PlanCard(Shop.creatorTiers()[index], highlighted = false, compact = true)
+        }
+
+        item { SectionLabel("Avant l'ouverture") }
+        item {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = SurfaceDark,
+                border = BorderStroke(1.dp, OutlineSoft),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ShopReadiness.items().forEach { item ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(
+                                if (item.done) "✓" else "○",
+                                color = if (item.done) CyanAccent else TextMuted,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text(
+                                    item.title,
+                                    color = if (item.done) TextPrimary else TextMuted,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(item.detail, color = TextMuted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = SurfaceElevated,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onOpenLegal
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text(
+                        "Conditions de vente et mentions légales",
+                        color = CyanAccent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Prix TTC, rétractation, médiation, données de paiement",
+                        color = TextMuted,
+                        fontSize = 10.sp
+                    )
+                }
+            }
         }
 
         item {
