@@ -145,6 +145,10 @@ cd android
 
 Le test `ScreenshotTest` régénère les captures dans `android/app/build/screenshots/`. Robolectric télécharge un artefact Android volumineux au premier lancement ; si Maven Central répond `429`, placer le JAR dans `~/.m2/repository` depuis un miroir.
 
+## PULSE
+
+Module de vidéos courtes. Prototype local depuis la 0.7.0 : flux vertical, import depuis la galerie, likes, commentaires, favoris, quatre flux. Plan technique complet (architecture serveur, pipeline vidéo, modèle de données, API, coûts, risques) dans `docs/pulse/plan-technique.md`.
+
 ## Play Store
 
 Tout ce qui est demandé par Play Console est prêt dans `docs/play/` : fiche, politique de confidentialité, réponses « Sécurité des données », classement du contenu, visuels (icône 512, bannière 1024 × 500, cinq captures 1080 × 1920) et plan daté aligné sur le calendrier du cahier des charges. Bundle de publication : `cd android && ./gradlew :app:bundleRelease` → `android/app/build/outputs/bundle/release/app-release.aab`.
