@@ -1,0 +1,110 @@
+# Serveur de paiement — contrat d'API
+
+Serveur de référence pour encaisser les abonnements StreamShere. **Aucune dépendance**, aucun compte marchand nécessaire pour le faire tourner : en mode développement, il se comporte comme le prestataire et se teste entièrement.
+
+Ce qui n'y est **pas** : le prélèvement réel. Le jour où tu branches Stripe (ou Mollie, ou Adyen), tu remplaces une fonction — `provider.createCheckout` — et tu laisses le reste tel quel.
+
+## Lancer
+
+```bash
+cd server
+PAYMENTS_WEBHOOK_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))") \
+DEV_MODE=1 npm start
+npm test        # 12 tests, sans réseau, sans clé
+```
+
+Le serveur refuse de démarrer sans `PAYMENTS_WEBHOOK_SECRET` (16 caractères minimum), et refuse `DEV_MODE=0` tant que la vérification des jetons utilisateur n'est pas branchée. Ces deux refus sont volontaires : ils empêchent de mettre en ligne un serveur qui accepterait n'importe qui.
+
+## Les quatre routes
+
+| Méthode | Route | Rôle | Authentification |
+|---|---|---|---|
+| GET | `/v1/shop/plans` | Catalogue et tarifs | publique |
+| POST | `/v1/shop/session` | Ouvrir une session de paiement | jeton utilisateur |
+| POST | `/v1/webhooks/payments` | Confirmation du prestataire | signature HMAC |
+| GET | `/v1/subscriptions/me` | État de l'abonnement | jeton utilisateur |
+
+### GET /v1/shop/plans
+
+```json
+{ "plans": [
+  { "id": "premium", "title": "Premium", "monthly": 599, "yearly": 5999, "currency": "EUR" },
+  { "id": "creator", "title": "Creator", "monthly": 999, "yearly": 9999, "currency": "EUR" }
+] }
+```
+
+Les montants sont en centimes. C'est **la** source de vérité : l'application n'envoie jamais de prix.
+
+### POST /v1/shop/session
+
+```bash
+curl -X POST localhost:8787/v1/shop/session \
+  -H 'authorization: Bearer utilisateur-1' \
+  -H 'content-type: application/json' \
+  -d '{"planId":"premium","period":"monthly"}'
+```
+
+```json
+{
+  "sessionId": "cs_0f1c…",
+  "checkoutUrl": "https://checkout.invalid/cs_0f1c…",
+  "amount": 599,
+  "currency": "EUR",
+  "expiresAt": 1733000000000
+}
+```
+
+`period` vaut `monthly` ou `yearly`. Le montant est recalculé depuis le catalogue : un champ `amount` envoyé par le client est ignoré, pas comparé. La session expire au bout de 30 minutes.
+
+### POST /v1/webhooks/payments
+
+C'est le prestataire qui appelle cette route, jamais l'application.
+
+```http
+POST /v1/webhooks/payments
+x-streamshere-signature: t=1732999000,v1=<hmac-sha256 hexadécimal>
+```
+
+```json
+{
+  "id": "evt_123",
+  "type": "checkout.completed",
+  "data": { "sessionId": "cs_0f1c…", "amount": 599, "currency": "EUR", "status": "paid" }
+}
+```
+
+La signature couvre la chaîne `"<t>.<corps brut>"`, avec la clé `PAYMENTS_WEBHOOK_SECRET`. Tolérance de 5 minutes, comparaison à temps constant.
+
+Réponses : `200 {"ok":true,"activated":true}`, `200 {"ok":true,"duplicate":true}` pour un évènement déjà traité, `401` signature invalide ou expirée, `409` montant ou devise différents de la session, `404` session inconnue.
+
+### GET /v1/subscriptions/me
+
+```json
+{ "status": "active", "planId": "premium", "period": "monthly",
+  "startedAt": 1732999000000, "renewsAt": 1735591000000 }
+```
+
+Sans abonnement : `{"status":"none","planId":null,"period":null,"renewsAt":null}`.
+
+## Règles encodées dans le code
+
+1. **Le prix ne vient jamais du client.** `amountFor()` lit le catalogue.
+2. **Une confirmation sans signature valide n'active rien.** Test dédié : après une signature invalide, l'abonnement précédent est toujours le seul actif.
+3. **Rejouer un évènement ne réactive pas.** Les identifiants d'évènements traités sont mémorisés.
+4. **Un montant différent de la session est un signal d'altération** : `409`, aucune activation.
+5. **Aucune donnée de carte ne transite par ce serveur.** Le paiement se fait sur la page du prestataire ; on ne reçoit qu'un identifiant de session et un montant.
+6. **Aucune clé secrète dans l'application.** Elle vit ici, lue depuis l'environnement.
+
+## Brancher un vrai prestataire
+
+Il reste trois choses, dans cet ordre :
+
+1. **La vérification des jetons.** `authenticate()` accepte n'importe quel jeton en `DEV_MODE=1`. En production, valide la signature du jeton auprès du service d'authentification de l'application et extrais l'identifiant utilisateur. Tant que ce n'est pas fait, `DEV_MODE=0` fait échouer le démarrage — exprès.
+2. **Le guichet de paiement.** Passe `provider: { createCheckout: async (session) => url }`. Avec Stripe : `stripe.checkout.sessions.create({ mode: 'payment', line_items: [{ price, quantity: 1 }], client_reference_id: session.id, success_url, cancel_url })`, et renvoie `session.url`. La clé `sk_…` est lue depuis l'environnement du serveur, jamais écrite dans un fichier versionné.
+3. **La persistance.** Les sessions et abonnements vivent en mémoire : au redémarrage, tout est perdu. Remplace les trois `Map` par une base (SQLite suffit) avant de facturer quelqu'un.
+
+Manquent aussi, et ce n'est pas du code : les mentions légales, les CGV, la TVA, et le droit de rétractation. En France, encaisser sans ces éléments n'est pas un raccourci, c'est une infraction.
+
+## Côté application
+
+Rien n'est branché : la boutique reste en vitrine (`ShopStatus.OPENING_SOON`). Le jour où ce serveur tourne, l'écran Boutique appellera `/v1/shop/session`, ouvrira `checkoutUrl`, puis interrogera `/v1/subscriptions/me` au retour. Le champ `available` des plans passera à `true` — c'est le seul verrou à lever côté APK.

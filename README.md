@@ -87,6 +87,12 @@ Quatre écrans, tous en **lecture seule financière** : aucun paiement, aucun mo
 - **Réglages → Mes abonnés** (espace créateur) : abonnés actifs, revenus, versements — vide en local, puisque l'app ne voit qu'un seul téléphone.
 - **Réglages → Centre de contrôle** (fondateur uniquement) : indicateurs, activation de l'offre, taux de remise, grades et niveaux éligibles, journal d'audit.
 
+### Boutique et paiement
+
+La boutique (v0.9.4) est en **vitrine** : formules, tarifs et avantages sont affichés, mais rien n'est payable — `ShopStatus.OPENING_SOON` verrouille tout et `Shop.purchase()` refuse chaque demande. Aucune clé de paiement ne vit dans l'application, qui se décompile.
+
+Le contrat d'API du futur serveur de paiement est écrit et testé dans `server/` : quatre routes, signature HMAC des confirmations, prix recalculés côté serveur, idempotence des évènements, 12 tests (`cd server && npm test`). Aucun compte marchand n'est nécessaire pour le faire tourner.
+
 Les abonnements pris dans l'application sont **simulés** : ils sont enregistrés localement avec une facture au statut `SIMULATED`, servent à valider le parcours et les calculs, et ne déplacent pas un centime. Les calculs viennent du module `billing/` (Kotlin pur, 39 tests au centime) ; les sept verrous de sécurité commerciale restent fermés (`BillingFlags.LOCKED`). Plan technique : `docs/plan-technique-abonnements.md`.
 
 ### Captures

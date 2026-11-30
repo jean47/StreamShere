@@ -44,6 +44,15 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - `updateCommunity(id, nom, description, imagePath)` : fondateur et admins seulement, renvoie `false` sinon. Un nom vide conserve l'ancien. `updateCommunityDescription` reste un raccourci.
 - L'image est une copie locale (`LocalImages`, dossier `files/identity`), affichée à la place du dégradé dans l'en-tête.
 
+## Serveur de paiement (`server/`)
+
+- Node pur, zéro dépendance : `payments.mjs` (logique + `createPaymentsServer`), `index.mjs` (entrée), `payments.test.mjs` (12 tests via `node --test`).
+- Quatre routes : `GET /v1/shop/plans`, `POST /v1/shop/session`, `POST /v1/webhooks/payments`, `GET /v1/subscriptions/me`.
+- Invariants testés : prix recalculé depuis le catalogue (jamais celui du client), signature HMAC `t=<ts>,v1=<hex>` sur `<ts>.<corps brut>` avec tolérance 5 min, idempotence par identifiant d'évènement, `409` si le montant diffère de la session.
+- Le serveur refuse de démarrer sans `PAYMENTS_WEBHOOK_SECRET` et refuse `DEV_MODE=0` tant que les jetons utilisateur ne sont pas vérifiés.
+- État en mémoire (Map) : pas de persistance, à remplacer avant toute facturation réelle.
+- Aucun secret dans le dépôt : `PAYMENTS_WEBHOOK_SECRET` et une éventuelle clé `sk_…` viennent de l'environnement.
+
 ## Boutique (0.9.4)
 
 - `billing/Shop.kt` : vitrine des abonnements. `ShopStatus.OPENING_SOON` verrouille tout ; `Shop.purchase()` retourne toujours `Refused`, jamais `Accepted`.
