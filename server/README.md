@@ -104,10 +104,12 @@ Sans abonnement : `{"status":"none","planId":null,"period":null,"renewsAt":null}
 Le serveur ne croit personne sur parole : il vérifie un **jeton JWT** signé par un fournisseur d'identité, avec sa clé publique publiée en JWKS.
 
 ```bash
-AUTH_JWKS_URL=https://<projet>.supabase.co/auth/v1/.well-known/jwks.json
-AUTH_ISSUER=https://<projet>.supabase.co/auth/v1
-AUTH_AUDIENCE=streamshere-shop
+AUTH_JWKS_URL=https://wdaauxpzkhpozkonovbs.supabase.co/auth/v1/.well-known/jwks.json
+AUTH_ISSUER=https://wdaauxpzkhpozkonovbs.supabase.co/auth/v1
+AUTH_AUDIENCE=authenticated
 ```
+
+Projet StreamShere : `wdaauxpzkhpozkonovbs`. Sa clé publique est de type **ES256** (P-256) — c'est le chemin `ES256` du vérificateur qui s'applique, pas RS256. Vérifié contre le vrai JWKS : un jeton forgé avec le bon `kid`, le bon `aud` et le bon `iss` mais signé par une autre clé est refusé en 401.
 
 `auth.mjs` est volontairement indépendant du fournisseur : Supabase, Auth0, Keycloak, Firebase avec un émetteur JWT, ou un service maison — seule l'adresse du JWKS change.
 

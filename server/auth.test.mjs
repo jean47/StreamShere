@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
-import { createSign, generateKeyPairSync } from 'node:crypto'
+import { createSign, generateKeyPairSync, sign as signPayload } from 'node:crypto'
 import { createJwtVerifier } from './auth.mjs'
 import { createPaymentsServer } from './payments.mjs'
 
@@ -156,4 +156,54 @@ test('sans vérificateur et hors développement, aucune requête ne passe', asyn
   } finally {
     await new Promise((resolve) => instance.server.close(resolve))
   }
+})
+
+// --- ES256 : l'algorithme utilisé par les projets Supabase récents ---
+
+const paireEc = generateKeyPairSync('ec', { namedCurve: 'P-256' })
+const jwkEc = { ...paireEc.publicKey.export({ format: 'jwk' }), kid: 'cle-es256', use: 'sig', alg: 'ES256' }
+
+function signTokenEs256(claims, { key = paireEc.privateKey, kid = 'cle-es256' } = {}) {
+  const head = base64url({ alg: 'ES256', kid, typ: 'JWT' })
+  const body = base64url(claims)
+  const signature = signPayload('sha256', Buffer.from(`${head}.${body}`), {
+    key,
+    dsaEncoding: 'ieee-p1363'
+  }).toString('base64url')
+  return `${head}.${body}.${signature}`
+}
+
+let jwksEcServer
+let jwksEcUrl
+
+before(async () => {
+  jwksEcServer = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({ keys: [jwkEc] }))
+  })
+  await new Promise((resolve) => jwksEcServer.listen(0, resolve))
+  jwksEcUrl = `http://127.0.0.1:${jwksEcServer.address().port}/jwks.json`
+})
+
+after(() => new Promise((resolve) => jwksEcServer.close(resolve)))
+
+function verifierEc() {
+  return createJwtVerifier({ jwksUrl: jwksEcUrl, issuer: ISSUER, audience: AUDIENCE })
+}
+
+test('un jeton ES256 valide est accepté', async () => {
+  const result = await verifierEc().verify(signTokenEs256(claims()))
+  assert.equal(result.userId, 'utilisateur-42')
+})
+
+test('un jeton ES256 signé par une autre clé est refusé', async () => {
+  const autre = generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey
+  await assert.rejects(verifierEc().verify(signTokenEs256(claims(), { key: autre })), /Signature invalide/)
+})
+
+test('une signature ES256 au format DER est refusée', async () => {
+  const head = base64url({ alg: 'ES256', kid: 'cle-es256', typ: 'JWT' })
+  const body = base64url(claims())
+  const der = signPayload('sha256', Buffer.from(`${head}.${body}`), paireEc.privateKey).toString('base64url')
+  await assert.rejects(verifierEc().verify(`${head}.${body}.${der}`), /Signature invalide/)
 })

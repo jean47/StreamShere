@@ -102,9 +102,9 @@ sudo sh -c 'echo "STRIPE_PRICE_PREMIUM_YEARLY=price_…" >> /etc/streamshere/pay
 sudo sh -c 'echo "STRIPE_PRICE_CREATOR_MONTHLY=price_…" >> /etc/streamshere/payments.env'
 sudo sh -c 'echo "STRIPE_PRICE_CREATOR_YEARLY=price_…" >> /etc/streamshere/payments.env'
 # Identité (obligatoire pour encaisser : sans ça, DEV_MODE=1 reste un banc d'essai)
-sudo sh -c 'echo "AUTH_JWKS_URL=https://<projet>.supabase.co/auth/v1/.well-known/jwks.json" >> /etc/streamshere/payments.env'
-sudo sh -c 'echo "AUTH_ISSUER=https://<projet>.supabase.co/auth/v1" >> /etc/streamshere/payments.env'
-sudo sh -c 'echo "AUTH_AUDIENCE=streamshere-shop" >> /etc/streamshere/payments.env'
+sudo sh -c 'echo "AUTH_JWKS_URL=https://wdaauxpzkhpozkonovbs.supabase.co/auth/v1/.well-known/jwks.json" >> /etc/streamshere/payments.env'
+sudo sh -c 'echo "AUTH_ISSUER=https://wdaauxpzkhpozkonovbs.supabase.co/auth/v1" >> /etc/streamshere/payments.env'
+sudo sh -c 'echo "AUTH_AUDIENCE=authenticated" >> /etc/streamshere/payments.env'
 sudo chown root:streamshere /etc/streamshere/payments.env
 sudo chmod 640 /etc/streamshere/payments.env
 ```
