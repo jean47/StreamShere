@@ -7,6 +7,7 @@ import org.robolectric.annotation.Config
 import com.streamshere.app.auth.AuthOutcome
 import com.streamshere.app.auth.AuthRepository
 import com.streamshere.app.auth.SupabaseTokens
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -20,7 +21,7 @@ class AuthRepositoryTest {
     private fun repository() = AuthRepository(ApplicationProvider.getApplicationContext())
 
     @Test
-    fun lesChampsInvalidesSontRefusesAvantToutAppelReseau() {
+    fun lesChampsInvalidesSontRefusesAvantToutAppelReseau() = runBlocking {
         val repo = repository()
 
         val nomTropCourt = repo.register("J", "jean@exemple.fr", "MotDePasse1", "MotDePasse1")
@@ -44,7 +45,7 @@ class AuthRepositoryTest {
     }
 
     @Test
-    fun laSessionInviteEstReconnueEtNExposeAucunJeton() {
+    fun laSessionInviteEstReconnueEtNExposeAucunJeton() = runBlocking {
         val repo = repository()
         repo.signInGuest()
 
@@ -52,7 +53,7 @@ class AuthRepositoryTest {
         assertEquals(AuthRepository.GUEST, session?.email)
         assertNull("un invité ne doit jamais obtenir de jeton de paiement", repo.accessToken())
 
-        repo.signOut()
+        repo.clearLocalSession()
         assertNull(repo.session())
     }
 
