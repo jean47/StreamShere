@@ -7,7 +7,7 @@ Contenu prêt à coller dans Play Console. Limites imposées par Google entre pa
 | Champ | Valeur |
 | --- | --- |
 | Nom de l'application (30 car.) | `StreamShere` |
-| Nom du package | `com.streamshere.app` |
+| Nom du package | `com.streamshere.app.v2` (identifiant de la variante release, installable côte à côte avec la 0.9.6) |
 | Catégorie | Social |
 | Type | Application |
 | Gratuit / payant | Gratuit |
