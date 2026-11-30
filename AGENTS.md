@@ -1,0 +1,37 @@
+# StreamShere — repères pour les agents
+
+Application Android (Kotlin + Jetpack Compose), réseau social du streaming. Dépôt séparé de Camton Live : ne rien mélanger entre les deux projets.
+
+## Commandes
+
+```bash
+cd android
+./gradlew :app:testDebugUnitTest --no-daemon --console=plain   # 91 tests
+./gradlew :app:assembleRelease :app:bundleRelease --no-daemon   # APK + AAB signés
+```
+
+JDK 21 (`/usr/lib/jvm/java-21-openjdk-amd64`), SDK dans `ANDROID_HOME`. Build-tools 35 pour `apksigner` / `aapt2`.
+
+## Signature
+
+- Clé de release : `android/keystore/streamshere-release.jks`, alias `streamshere`, configurée par `android/keystore/keystore.properties` (les deux sont ignorés par git).
+- Empreinte attendue, à retrouver dans **chaque** version publiée : `E6:94:53:E4:5F:19:42:44:59:94:0B:24:D8:9D:8D:B2:E4:6E:17:8D:F1:62:BE:FE:80:24:82:EE:1F:3B:2D:32`.
+- En CI, les secrets `STREAMSPHERE_KEYSTORE_BASE64`, `_KEYSTORE_PASSWORD`, `_KEY_ALIAS`, `_KEY_PASSWORD` remplacent le fichier.
+- Contrôle : `bash scripts/verify-signature.sh <apk> <aab>`.
+
+## Publication
+
+Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incrémenter `versionCode`/`versionName` dans `android/app/build.gradle.kts` et `android/updates/latest.json` (le workflow échoue si les deux divergent du tag).
+
+## Contraintes à ne pas casser
+
+- **Jamais `REQUEST_INSTALL_PACKAGES`** : c'est ce qui faisait classer l'application comme « dangereuse » par Play Protect. La mise à jour passe par le navigateur (`UpdateService.openDownloadPage`). `PermissionsTest` et le workflow échouent si la permission revient.
+- Permission attendue : `INTERNET` seule.
+- `docs/play/` est la source de vérité de la fiche Play Store ; la politique de confidentialité existe en Markdown et en HTML.
+
+## Feuille de route
+
+- Bêta **locale** (sans serveur) assumée pour les tests internes : c'est l'état actuel, et c'est suffisant pour cette phase.
+- Le serveur arrive ensuite, pendant les deux premières années du calendrier (27/11/2026 → 27/11/2028). Ensuite les corrections et la publication se feront **côté serveur**.
+- Avant toute version serveur : mettre à jour la politique de confidentialité et le formulaire « Sécurité des données » (collecte d'e-mail, de contenu, de messages ; suppression de compte dans l'app **et** par le web), et prévoir modération, signalement, blocage.
+- Calendrier du cahier des charges : bêta avec testeurs externes à l'automne 2028, 1.0 au 27/11/2029. Un compte Play « particulier » exige 12 testeurs inscrits 14 jours avant l'accès à la production.
