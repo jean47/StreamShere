@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -69,6 +70,7 @@ fun CommunityDetailScreen(state: StreamShereState, communityId: String, onBack: 
     var addMemberDialog by remember { mutableStateOf(false) }
     var deleteDialog by remember { mutableStateOf(false) }
     var transferTarget by remember { mutableStateOf<CommunityMember?>(null) }
+    var editDescriptionDialog by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
 
     if (community == null) {
@@ -133,6 +135,19 @@ fun CommunityDetailScreen(state: StreamShereState, communityId: String, onBack: 
                         color = TextMuted,
                         fontSize = 12.sp
                     )
+                }
+                if (canModerate) {
+                    IconButton(
+                        onClick = { editDescriptionDialog = true },
+                        modifier = Modifier.size(32.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.Edit,
+                            contentDescription = "Modifier la description",
+                            tint = TextMuted,
+                            modifier = Modifier.size(17.dp)
+                        )
+                    }
                 }
             }
         }
@@ -238,6 +253,17 @@ fun CommunityDetailScreen(state: StreamShereState, communityId: String, onBack: 
                 }
             }
         }
+    }
+
+    if (editDescriptionDialog) {
+        EditDescriptionDialog(
+            initial = community.description,
+            onDismiss = { editDescriptionDialog = false },
+            onSave = { text ->
+                state.updateCommunityDescription(communityId, text)
+                editDescriptionDialog = false
+            }
+        )
     }
 
     if (addMemberDialog) {
@@ -431,4 +457,46 @@ fun CommunityRoleRow(member: CommunityMember) {
         Text(member.name, color = TextPrimary, fontSize = 12.sp, modifier = Modifier.weight(1f))
         CommunityRoleChip(member.role)
     }
+}
+
+@Composable
+private fun EditDescriptionDialog(
+    initial: String,
+    onDismiss: () -> Unit,
+    onSave: (String) -> Unit
+) {
+    var text by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceDark,
+        title = { Text("Description de la communauté", color = TextPrimary) },
+        text = {
+            Column {
+                TextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    placeholder = { Text("Décris la communauté", color = TextMuted) },
+                    minLines = 4,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = authFieldColors()
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Visible par tous les membres.",
+                    color = TextMuted,
+                    fontSize = 11.sp
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(text) }) {
+                Text("Enregistrer", color = NeonViolet)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Annuler", color = TextMuted)
+            }
+        }
+    )
 }

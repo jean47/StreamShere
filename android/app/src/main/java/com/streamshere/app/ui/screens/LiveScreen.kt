@@ -50,6 +50,7 @@ import com.streamshere.app.ui.components.GuideCard
 import com.streamshere.app.ui.components.LiveTag
 import com.streamshere.app.ui.components.ScreenHeader
 import com.streamshere.app.ui.theme.CyanAccent
+import com.streamshere.app.ui.theme.LiveRed
 import com.streamshere.app.ui.theme.NeonViolet
 import com.streamshere.app.ui.theme.OutlineSoft
 import com.streamshere.app.ui.theme.SurfaceDark
@@ -63,7 +64,8 @@ fun LiveScreen(
     state: StreamShereState,
     onOpenProfile: () -> Unit,
     onOpenExplore: () -> Unit,
-    onWatch: (String) -> Unit
+    onWatch: (String) -> Unit,
+    onCreateLive: () -> Unit = {}
 ) {
     var tab by remember { mutableStateOf(0) }
     var scheduleDialog by remember { mutableStateOf(false) }
@@ -101,6 +103,21 @@ fun LiveScreen(
                         unselectedContentColor = TextMuted
                     )
                 }
+            }
+        }
+        item {
+            Button(
+                onClick = onCreateLive,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(46.dp),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = LiveRed,
+                    contentColor = Color.White
+                )
+            ) {
+                Text("Créer un live", fontSize = 13.sp)
             }
         }
         item {

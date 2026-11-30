@@ -31,6 +31,7 @@ import com.streamshere.app.ui.screens.CreatorSubscribersScreen
 import com.streamshere.app.ui.screens.MySubscriptionsScreen
 import com.streamshere.app.ui.screens.OffersScreen
 import com.streamshere.app.ui.screens.HelpScreen
+import com.streamshere.app.ui.screens.BroadcastScreen
 import com.streamshere.app.ui.screens.PrivacyScreen
 import com.streamshere.app.ui.screens.PulseScreen
 import com.streamshere.app.ui.screens.SettingsScreen
@@ -191,4 +192,7 @@ class ScreenshotTest {
 
     @Test
     fun pulse() = capture("18-pulse") { PulseScreen(StreamShereState(), onBack = {}) }
+
+    @Test
+    fun broadcast() = capture("19-broadcast") { BroadcastScreen(StreamShereState(), onBack = {}) }
 }

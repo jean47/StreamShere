@@ -139,9 +139,9 @@ fun CommunitiesScreen(
     if (createDialog) {
         CreateCommunityDialog(
             onDismiss = { createDialog = false },
-            onConfirm = { name ->
+            onConfirm = { name, description ->
                 val before = state.communities.map { it.id }.toSet()
-                state.createCommunity(name)
+                state.createCommunity(name, description)
                 createDialog = false
                 state.communities.firstOrNull { it.id !in before }?.let { onOpenCommunity(it.id) }
             }
@@ -203,8 +203,12 @@ private fun CommunityRow(
 }
 
 @Composable
-private fun CreateCommunityDialog(onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+private fun CreateCommunityDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (name: String, description: String) -> Unit
+) {
     var name by remember { mutableStateOf("") }
+    var description by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = SurfaceDark,
@@ -219,15 +223,24 @@ private fun CreateCommunityDialog(onDismiss: () -> Unit, onConfirm: (String) -> 
                     colors = authFieldColors()
                 )
                 Spacer(Modifier.height(8.dp))
+                TextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    placeholder = { Text("Description (facultatif)", color = TextMuted) },
+                    minLines = 3,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = authFieldColors()
+                )
+                Spacer(Modifier.height(8.dp))
                 Text(
-                    "Tu en deviens membre automatiquement.",
+                    "Tu en deviens membre automatiquement. La description reste modifiable ensuite.",
                     color = TextMuted,
                     fontSize = 11.sp
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) {
+            TextButton(onClick = { onConfirm(name, description) }, enabled = name.isNotBlank()) {
                 Text("Créer", color = NeonViolet)
             }
         },

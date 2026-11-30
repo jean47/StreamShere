@@ -207,7 +207,7 @@ class StreamShereState(val store: Store = MemoryStore()) {
         }
     }
 
-    fun createCommunity(communityName: String) {
+    fun createCommunity(communityName: String, communityDescription: String = "") {
         val cleanName = communityName.trim()
         if (cleanName.isBlank()) return
         val id = newId("k")
@@ -217,7 +217,7 @@ class StreamShereState(val store: Store = MemoryStore()) {
             Community(
                 id = id,
                 name = cleanName,
-                description = "Communauté créée par $name.",
+                description = communityDescription.trim().ifBlank { "Communauté créée par $name." },
                 members = listOf(owner),
                 colors = colorsFor(cleanName)
             )
@@ -225,6 +225,17 @@ class StreamShereState(val store: Store = MemoryStore()) {
         joined.add(id)
         communityMessages[id] = emptyList()
         persistCommunities()
+    }
+
+    /** Le fondateur et les admins peuvent modifier la description, à tout moment. */
+    fun updateCommunityDescription(communityId: String, description: String): Boolean {
+        val index = communities.indexOfFirst { it.id == communityId }
+        if (index < 0) return false
+        val role = communities[index].roleOf(handle) ?: CommunityRole.MEMBER
+        if (role != CommunityRole.OWNER && role != CommunityRole.ADMIN) return false
+        communities[index] = communities[index].copy(description = description.trim())
+        persistCommunities()
+        return true
     }
 
     fun toggleJoin(communityId: String) {

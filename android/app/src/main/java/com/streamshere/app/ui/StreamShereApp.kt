@@ -56,6 +56,7 @@ import com.streamshere.app.ui.screens.MessagesScreen
 import com.streamshere.app.ui.screens.OnboardingScreen
 import com.streamshere.app.ui.screens.ProfileScreen
 import com.streamshere.app.ui.screens.RegisterScreen
+import com.streamshere.app.ui.screens.BroadcastScreen
 import com.streamshere.app.ui.screens.HelpScreen
 import com.streamshere.app.ui.screens.PulseScreen
 import com.streamshere.app.ui.screens.PrivacyScreen
@@ -221,7 +222,8 @@ fun StreamShereApp() {
                     state = state,
                     onOpenProfile = { navController.navigate("profile") },
                     onOpenExplore = { navController.navigate("explore") },
-                    onWatch = { id -> navController.navigate("watch/$id") }
+                    onWatch = { id -> navController.navigate("watch/$id") },
+                    onCreateLive = { navController.navigate("broadcast") }
                 )
             }
             composable("messages") {
@@ -314,6 +316,9 @@ fun StreamShereApp() {
                         }
                     }
                 )
+            }
+            composable("broadcast") {
+                BroadcastScreen(state = state, onBack = { navController.popBackStack() })
             }
             composable("pulse") {
                 PulseScreen(state = state, onBack = { navController.popBackStack() })

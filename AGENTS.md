@@ -29,6 +29,20 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - Permissions attendues : `INTERNET` et `ACCESS_NETWORK_STATE` (ajoutée par ExoPlayer/Media3 pour PULSE). Rien d’autre.
 - `docs/play/` est la source de vérité de la fiche Play Store ; la politique de confidentialité existe en Markdown et en HTML.
 
+## Broadcast (0.9.0)
+
+- `data/BroadcastKeys.kt` : clés 32 octets `SecureRandom` en base64url (43 car.), masquage `••••••••••••` + 4 derniers. Logique pure.
+- `data/BroadcastKeyStore.kt` : clé chiffrée AES-GCM avec une clé du Keystore Android (alias `streamshere.broadcast.streamkey`), jamais en clair dans les préférences.
+- `data/BroadcastSessionMachine.kt` : les neuf états du cahier des charges + table de transitions. Le serveur devra reprendre la même table.
+- `ui/screens/BroadcastScreen.kt` (route `broadcast`, entrée « Créer un live » depuis l’onglet Live) : préparation, aperçu CameraX, direct local (aucun envoi), clés externes RTMPS.
+- Permissions ajoutées : `CAMERA`, `RECORD_AUDIO` (+ `uses-feature` non requis). Toute fiche Play doit les déclarer.
+- Le direct réel dépend du serveur d’ingestion : ne pas afficher « en direct » sans lui, le bandeau « mode local » est volontaire.
+
+## Communautés
+
+- `createCommunity(nom, description)` : description saisie à la création, texte par défaut si vide.
+- `updateCommunityDescription(id, texte)` : fondateur et admins seulement, renvoie `false` sinon. Modifiable à tout moment depuis la fiche communauté (icône crayon).
+
 ## PULSE (prototype local, 0.7.0)
 
 - `data/PulseModels.kt` (vidéo, commentaire, flux), `data/PulseFeed.kt` (classement pur, plafond 2 vidéos par créateur), `data/PulseStore.kt` (SharedPreferences + copie des fichiers dans `filesDir/pulse`).

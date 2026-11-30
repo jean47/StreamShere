@@ -5,6 +5,7 @@ import com.streamshere.app.data.CommunityRole
 import com.streamshere.app.data.MemoryStore
 import com.streamshere.app.ui.StreamShereState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,6 +32,52 @@ class StreamShereStateTest {
         state.deletePost(id)
         assertTrue(state.posts.isEmpty())
         assertTrue(store.posts().isEmpty())
+    }
+
+    @Test
+    fun la_description_d_une_communaute_se_definit_a_la_creation() {
+        val state = StreamShereState(MemoryStore())
+        state.createCommunity("Les Rétros", "  On parle de vieux jeux.  ")
+        assertEquals("On parle de vieux jeux.", state.communities.first().description)
+    }
+
+    @Test
+    fun une_description_vide_garde_un_texte_par_defaut() {
+        val state = StreamShereState(MemoryStore())
+        state.createCommunity("Sans description", "   ")
+        assertTrue(state.communities.first().description.startsWith("Communauté créée par"))
+    }
+
+    @Test
+    fun la_description_se_modifie_apres_creation_par_le_fondateur() {
+        val store = MemoryStore()
+        val state = StreamShereState(store)
+        state.createCommunity("Les Rétros", "Première version")
+        val id = state.communities.first().id
+
+        assertTrue(state.updateCommunityDescription(id, "  Deuxième version  "))
+        assertEquals("Deuxième version", state.communities.first().description)
+        assertEquals("Deuxième version", store.communities().first().description)
+    }
+
+    @Test
+    fun un_membre_simple_ne_modifie_pas_la_description() {
+        val state = StreamShereState(MemoryStore())
+        state.createCommunity("Les Rétros", "Version du fondateur")
+        val id = state.communities.first().id
+        state.addCommunityMember(id, "Nora", "@nora")
+
+        val ownerHandle = state.handle
+        state.handle = "@nora"
+        assertFalse(state.updateCommunityDescription(id, "Tentative"))
+        assertEquals("Version du fondateur", state.communities.first().description)
+        state.handle = ownerHandle
+    }
+
+    @Test
+    fun une_communaute_inconnue_ne_change_pas() {
+        val state = StreamShereState(MemoryStore())
+        assertFalse(state.updateCommunityDescription("inexistante", "texte"))
     }
 
     @Test
