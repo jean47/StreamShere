@@ -55,6 +55,8 @@ import com.streamshere.app.ui.screens.MessagesScreen
 import com.streamshere.app.ui.screens.OnboardingScreen
 import com.streamshere.app.ui.screens.ProfileScreen
 import com.streamshere.app.ui.screens.RegisterScreen
+import com.streamshere.app.ui.screens.HelpScreen
+import com.streamshere.app.ui.screens.PrivacyScreen
 import com.streamshere.app.ui.screens.SettingsScreen
 import com.streamshere.app.ui.screens.BundleAdminScreen
 import com.streamshere.app.ui.screens.CreatorSubscribersScreen
@@ -301,6 +303,8 @@ fun StreamShereApp() {
                     onOpenSubscriptions = { navController.navigate("subscriptions") },
                     onOpenCreatorSubscribers = { navController.navigate("creator-subscribers") },
                     onOpenBundleAdmin = { navController.navigate("bundle-admin") },
+                    onOpenPrivacy = { navController.navigate("privacy") },
+                    onOpenHelp = { navController.navigate("help") },
                     onLogout = {
                         auth.signOut()
                         navController.navigate("login") {
@@ -308,6 +312,12 @@ fun StreamShereApp() {
                         }
                     }
                 )
+            }
+            composable("privacy") {
+                PrivacyScreen(onBack = { navController.popBackStack() })
+            }
+            composable("help") {
+                HelpScreen(onBack = { navController.popBackStack() })
             }
             composable("chat/{id}") { backStackEntry ->
                 val id = backStackEntry.arguments?.getString("id")

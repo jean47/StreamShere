@@ -30,6 +30,8 @@ import com.streamshere.app.ui.screens.BundleAdminScreen
 import com.streamshere.app.ui.screens.CreatorSubscribersScreen
 import com.streamshere.app.ui.screens.MySubscriptionsScreen
 import com.streamshere.app.ui.screens.OffersScreen
+import com.streamshere.app.ui.screens.HelpScreen
+import com.streamshere.app.ui.screens.PrivacyScreen
 import com.streamshere.app.ui.screens.SettingsScreen
 import com.streamshere.app.ui.screens.VerifyScreen
 import com.streamshere.app.ui.theme.StreamShereTheme
@@ -154,7 +156,7 @@ class ScreenshotTest {
 
     @Test
     fun settings() = capture("09-reglages") {
-        SettingsScreen(StreamShereState(), {}, {}, null, {}, {}, {}, {}, {}, {})
+        SettingsScreen(StreamShereState(), {}, {}, null, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
     private fun billing(): BillingState =
@@ -179,4 +181,10 @@ class ScreenshotTest {
     fun creatorSubscribers() = capture("15-abonnes-createur") {
         CreatorSubscribersScreen(billing = billing(), handle = "@joko74", onBack = {})
     }
+
+    @Test
+    fun privacy() = capture("16-confidentialite") { PrivacyScreen(onBack = {}) }
+
+    @Test
+    fun help() = capture("17-aide") { HelpScreen(onBack = {}) }
 }

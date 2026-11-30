@@ -29,6 +29,12 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - Permission attendue : `INTERNET` seule.
 - `docs/play/` est la source de vérité de la fiche Play Store ; la politique de confidentialité existe en Markdown et en HTML.
 
+## Contenus dupliqués à garder alignés
+
+- Politique de confidentialité : `docs/play/politique-confidentialite.md` (version publiée), `.html` (GitHub Pages) et `ui/content/PrivacyContent.kt` (écran dans l'application). Une correction va aux trois.
+- Aide / FAQ : `ui/content/HelpContent.kt` uniquement, plus la section correspondante de `docs/faq` s'il en existe une.
+- `ContentTest` échoue si une question n'a pas de réponse, si une section obligatoire de la politique disparaît, ou si l'adresse de support est invalide.
+
 ## Feuille de route
 
 - Bêta **locale** (sans serveur) assumée pour les tests internes : c'est l'état actuel, et c'est suffisant pour cette phase.

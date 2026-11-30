@@ -51,6 +51,8 @@ fun SettingsScreen(
     onOpenSubscriptions: () -> Unit,
     onOpenCreatorSubscribers: () -> Unit,
     onOpenBundleAdmin: () -> Unit,
+    onOpenPrivacy: () -> Unit,
+    onOpenHelp: () -> Unit,
     onLogout: () -> Unit
 ) {
     Column(
@@ -125,8 +127,16 @@ fun SettingsScreen(
                 )
             }
             SettingsInfo("Langue", "Français")
-            SettingsInfo("Confidentialité", "Tes données restent sur ce téléphone")
-            SettingsInfo("Aide", "FAQ et support")
+            SettingsAction(
+                title = "Confidentialité",
+                subtitle = "Politique de confidentialité — tes données restent sur ce téléphone",
+                onClick = onOpenPrivacy
+            )
+            SettingsAction(
+                title = "Aide",
+                subtitle = "FAQ, mises à jour et support",
+                onClick = onOpenHelp
+            )
             Spacer(Modifier.height(20.dp))
             Button(
                 onClick = onLogout,
