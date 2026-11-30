@@ -44,7 +44,7 @@ Reconstruire le bundle : `cd android && ./gradlew :app:bundleRelease`.
 Play exige une **URL publique**. Le plus simple, sans hébergement à payer :
 
 1. GitHub → dépôt `jean47/StreamShere` → Settings → Pages.
-2. Source : branche `android-app` (puis `main` après fusion), dossier `/docs`.
+2. Source : branche publiée (`release/0.9.7` tant que la version n'est pas fusionnée, puis `main`), dossier `/docs`.
 3. Le fichier doit être servi en HTML. Deux options :
    - ajouter un `docs/play/politique-confidentialite.html` (converti depuis le Markdown) ;
    - activer Jekyll et renommer en `index.md` dans un sous-dossier `docs/play/`.
@@ -110,8 +110,26 @@ C'est cette « demande de testeurs » que le cahier des charges situe à l'entr�
 | 08/2029 → 10/2029 | Bêta vague 4 (mois 10 à 11) | Stabilisation |
 | 27/11/2029 | Production | 1.0, si les critères essentiels sont validés |
 
+## Intégration continue et publication (depuis 0.9.7)
+
+Deux workflows, deux rôles séparés : l'un vérifie, l'autre publie.
+
+| Workflow | Déclencheur | Ce qu'il fait | Ce qu'il ne fait jamais |
+| --- | --- | --- | --- |
+| `android-pr.yml` | pull request vers `main` ou `release/**` | tests Android (`:app:testDebugUnitTest`), tests Node (`node --test server/*.test.mjs scripts/*.test.mjs`), vérification du manifeste | signer, publier, créer un tag ou une release |
+| `android-release.yml` | tag `android-v*` (ou lancement manuel) | tests, APK et AAB signés, vérification de signature, permissions et empreinte, `SHA256SUMS.txt` joint à la release | publier tant que la release du tag n'existe pas |
+
+Chaîne de publication d'une version :
+
+1. Mettre `versionName` et `versionCode` en accord dans `android/app/build.gradle.kts` et `android/updates/latest.json` (`version`, `versionCode`, `apkUrl`).
+2. Fusionner dans la branche publiée, puis pousser le tag `android-v<version>` : c'est le seul déclencheur de publication.
+3. Le workflow construit, vérifie que le manifeste désigne bien l'APK du run, calcule l'empreinte et joint à la release `StreamShere-<version>.apk`, l'AAB et `SHA256SUMS.txt`.
+4. L'application relit cette empreinte dans `SHA256SUMS.txt` et refuse d'installer un APK qui ne correspond pas.
+
+Une pull request ne peut donc ni taguer ni livrer de binaire : la vérification se contente de tests et de contrôles de cohérence, sans secret de signature.
+
 ## Rythme des versions
 
 Chaque mise en ligne demande : version incrémentée, AAB signé, notes de version, fiche à jour. Un AAB accepté peut être déployé en quelques minutes sur une piste de test ; la production prend quelques heures à deux jours selon la revue.
 
-Automatisable plus tard : un workflow GitHub Actions qui construit et signe l'AAB à chaque tag, en s'appuyant sur les secrets `STREAMSPHERE_KEYSTORE_*` déjà documentés dans le README.
+Automatisé depuis 0.9.7 : la construction, la signature et la vérification se font au tag, avec les secrets `STREAMSPHERE_KEYSTORE_*` documentés dans le README. La soumission Play Console reste manuelle : elle demande une connexion authentifiée que la CI n'a pas.
