@@ -89,6 +89,9 @@ jobs:
         working-directory: android
         run: ./gradlew :app:testDebugUnitTest --no-daemon --console=plain
 
+      - name: Tests Node (serveur, scripts de publication)
+        run: node --test server/*.test.mjs scripts/*.test.mjs
+
       - name: APK et AAB signés
         working-directory: android
         run: ./gradlew :app:assembleRelease :app:bundleRelease --no-daemon --console=plain
@@ -161,11 +164,13 @@ jobs:
           # signal « appli dangereuse » d'avant 0.9.7.
           grep -q "Sha256.matches" android/app/src/main/java/com/streamshere/app/update/UpdateService.kt \
             || { echo "::error::UpdateService n'appelle plus Sha256.matches"; exit 1; }
-          empreinte=$(python3 -c "import json;print(json.load(open('android/updates/latest.json')).get('sha256',''))")
-          if ! printf '%s' "$empreinte" | grep -Eq "^[0-9a-f]{64}$"; then
-            echo "::error::android/updates/latest.json ne porte pas d'empreinte SHA-256 exploitable"
-            exit 1
-          fi
+          # Le manifeste doit désigner la release que ce run publie : une version, un
+          # versionCode ou une URL figés sur un autre binaire enverraient les utilisateurs
+          # vers un APK qui n'est pas celui-ci.
+          version=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts | head -1)
+          node scripts/verify-update-manifest.mjs \
+            --manifest android/updates/latest.json \
+            --version "$version"
 
       - name: Nommer les fichiers
         run: |
@@ -191,6 +196,14 @@ jobs:
 
           cd release-files
           sha256sum "StreamShere-$VERSION.apk" "StreamShere-$VERSION.aab" | tee SHA256SUMS.txt
+
+          # L'application relit cette empreinte dans le SHA256SUMS.txt de la release :
+          # elle est vérifiée ici contre l'APK réellement produit par ce run.
+          node ../scripts/verify-update-manifest.mjs \
+            --manifest ../android/updates/latest.json \
+            --version "$VERSION" \
+            --apk "StreamShere-$VERSION.apk" \
+            --sums SHA256SUMS.txt
           {
             echo "## StreamShere $VERSION"
             echo
@@ -208,16 +221,23 @@ jobs:
           path: release-files/
           retention-days: 90
 
+      - name: Vérifier que la release du tag existe
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::aucune release pour $GITHUB_REF_NAME : le manifeste pointerait vers un 404"
+            exit 1
+          fi
+
       - name: Joindre à la release du tag
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" \
-              "release-files/StreamShere-$VERSION.aab" \
-              "release-files/StreamShere-$VERSION.apk" \
-              --clobber --repo "$GITHUB_REPOSITORY"
-          else
-            echo "Aucune release pour $GITHUB_REF_NAME : l'AAB et l'APK restent dans l'artefact du run."
-          fi
+          gh release upload "$GITHUB_REF_NAME" \
+            "release-files/StreamShere-$VERSION.apk" \
+            "release-files/StreamShere-$VERSION.aab" \
+            "release-files/SHA256SUMS.txt" \
+            --clobber --repo "$GITHUB_REPOSITORY"

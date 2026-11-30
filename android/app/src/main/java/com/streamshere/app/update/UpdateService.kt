@@ -7,70 +7,80 @@ import android.util.Base64
 import androidx.core.content.FileProvider
 import com.streamshere.app.BuildConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.URL
+import java.net.URI
 
 data class UpdateInfo(
     val version: String,
     val versionCode: Int,
     val apkUrl: String,
-    val sha256: String,
     val notes: String
 )
 
-class UpdateService(private val context: Context) {
+/** Règles d'adresse : HTTPS uniquement, hôtes de confiance, boucle locale pour les tests. */
+internal object UpdateUrlPolicy {
+
+    val HOSTS = setOf("github.com", "objects.githubusercontent.com", "raw.githubusercontent.com", "api.github.com")
+
+    fun allows(uri: URI, allowInsecureLoopback: Boolean = false): Boolean {
+        val host = uri.host ?: return false
+        if (allowInsecureLoopback && host == "127.0.0.1") {
+            return uri.scheme == "http" || uri.scheme == "https"
+        }
+        return uri.scheme == "https" && host in HOSTS
+    }
+}
+
+class UpdateService(
+    private val context: Context,
+    private val allowInsecureLoopback: Boolean = false,
+    private val maxApkBytes: Long = MAX_APK_BYTES
+) {
 
     suspend fun check(): UpdateInfo? = withContext(Dispatchers.IO) {
         runCatching {
             val json = JSONObject(fetchManifest())
+            val version = json.optString("version")
+            val apkUrl = json.optString("apkUrl")
             val info = UpdateInfo(
-                version = json.optString("version"),
+                version = version,
                 versionCode = json.optInt("versionCode"),
-                apkUrl = json.optString("apkUrl"),
-                sha256 = json.optString("sha256"),
+                apkUrl = apkUrl,
                 notes = json.optString("notes")
             )
-            if (info.apkUrl.isNotBlank() && isNewer(info.versionCode, BuildConfig.VERSION_CODE)) {
-                info
-            } else {
-                null
-            }
+            val usable = VERSION.matches(version) &&
+                info.versionCode > 0 &&
+                runCatching { UpdateUrlPolicy.allows(URI(apkUrl), allowInsecureLoopback) }.getOrDefault(false)
+            if (usable && isNewer(info.versionCode, BuildConfig.VERSION_CODE)) info else null
         }.getOrNull()
     }
 
     /**
-     * Télécharge l'APK puis vérifie son empreinte SHA-256 contre celle du manifeste.
-     * Sans empreinte dans le manifeste, on refuse : installer un binaire non vérifié
-     * serait pire que ne pas se mettre à jour. Android vérifie en plus la signature de
-     * l'APK à l'installation ; l'empreinte garantit, elle, l'intégrité du transfert.
+     * Télécharge l'APK puis vérifie son empreinte contre le `SHA256SUMS.txt` publié avec la
+     * même release. Sans empreinte exploitable, on refuse : installer un binaire non vérifié
+     * serait pire que ne pas se mettre à jour. Android vérifie en plus la signature de l'APK.
      */
     suspend fun downloadAndVerify(info: UpdateInfo): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
-            require(info.sha256.trim().length == 64) {
-                "Le manifeste de mise à jour ne fournit pas d'empreinte : installation refusée."
-            }
-            val target = File(cacheDir(), "StreamShere-${info.version}.apk")
+            val version = requireVersion(info.version)
+            val target = File(cacheDir(), "StreamShere-$version.apk")
             if (target.exists()) target.delete()
-
-            val connection = (URL(info.apkUrl).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 60_000
-                instanceFollowRedirects = true
-            }
-            connection.inputStream.use { input -> target.outputStream().use { input.copyTo(it) } }
-            connection.disconnect()
-
-            val actual = Sha256.of(target)
-            if (!Sha256.matches(info.sha256, actual)) {
+            try {
+                download(info.apkUrl, target)
+                val expected = expectedSha256(info, version)
+                require(Sha256.matches(expected, Sha256.of(target))) {
+                    "L'APK téléchargé ne correspond pas à l'empreinte publiée. Installation annulée."
+                }
+                target
+            } catch (failure: Throwable) {
                 target.delete()
-                throw IllegalStateException(
-                    "L'APK téléchargé ne correspond pas à l'empreinte annoncée. Installation annulée."
-                )
+                throw failure
             }
-            target
         }
     }
 
@@ -85,14 +95,82 @@ class UpdateService(private val context: Context) {
         true
     }.getOrDefault(false)
 
-    /** Ouvre la page de téléchargement : secours quand aucune empreinte n'est publiée. */
+    /** Ouvre la page de téléchargement : secours quand l'installation vérifiée échoue. */
     fun openDownloadPage(info: UpdateInfo): Boolean = runCatching {
+        require(UpdateUrlPolicy.allows(URI(info.apkUrl), allowInsecureLoopback)) {
+            "Adresse de téléchargement refusée."
+        }
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(info.apkUrl)).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(intent)
         true
     }.getOrDefault(false)
+
+    private suspend fun download(url: String, target: File) {
+        val connection = openVerified(url)
+        try {
+            var total = 0L
+            connection.inputStream.use { input ->
+                target.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        require(total <= maxApkBytes) { "APK trop volumineux : téléchargement interrompu." }
+                        currentCoroutineContext().ensureActive()
+                        output.write(buffer, 0, read)
+                    }
+                }
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /** Empreinte publiée dans le SHA256SUMS.txt de la même release que l'APK. */
+    private fun expectedSha256(info: UpdateInfo, version: String): String {
+        val sumsUrl = info.apkUrl.substringBeforeLast('/') + "/SHA256SUMS.txt"
+        val name = "StreamShere-$version.apk"
+        val hash = fetch(sumsUrl).lineSequence().mapNotNull { line ->
+            val parts = line.trim().split(Regex("\\s+"), limit = 2)
+            if (parts.size == 2 && parts[1].removePrefix("*") == name) parts[0] else null
+        }.firstOrNull()
+        require(hash != null && Sha256.isValid(hash)) {
+            "Aucune empreinte publiée pour cet APK : installation refusée."
+        }
+        return hash
+    }
+
+    private fun requireVersion(value: String): String {
+        require(VERSION.matches(value)) { "Version annoncée invalide : installation refusée." }
+        return value
+    }
+
+    /** Suit les redirections à la main : HTTPS et hôte de confiance à chaque saut. */
+    private fun openVerified(url: String): HttpURLConnection {
+        var current = URI(url)
+        repeat(MAX_REDIRECTS + 1) {
+            require(UpdateUrlPolicy.allows(current, allowInsecureLoopback)) {
+                "Téléchargement refusé : adresse non autorisée."
+            }
+            val connection = current.toURL().openConnection() as HttpURLConnection
+            connection.instanceFollowRedirects = false
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 60_000
+            val status = connection.responseCode
+            if (status in 300..399) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                require(location != null) { "Redirection sans destination." }
+                current = current.resolve(location)
+            } else {
+                return connection
+            }
+        }
+        throw IllegalStateException("Trop de redirections : téléchargement refusé.")
+    }
 
     private fun cacheDir(): File = File(context.cacheDir, "updates").apply { mkdirs() }
 
@@ -112,11 +190,12 @@ class UpdateService(private val context: Context) {
     }
 
     private fun fetch(url: String): String {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10_000
-            readTimeout = 10_000
+        val connection = openVerified(url)
+        try {
+            return connection.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            connection.disconnect()
         }
-        return connection.inputStream.bufferedReader().use { it.readText() }
     }
 
     companion object {
@@ -125,6 +204,10 @@ class UpdateService(private val context: Context) {
 
         const val MANIFEST_API_URL =
             "https://api.github.com/repos/jean47/StreamShere/contents/android/updates/latest.json?ref=main"
+
+        private const val MAX_REDIRECTS = 3
+        private const val MAX_APK_BYTES = 200L * 1024 * 1024
+        private val VERSION = Regex("""^\d+(\.\d+){1,3}$""")
 
         fun isNewer(remoteVersionCode: Int, localVersionCode: Int): Boolean =
             remoteVersionCode > localVersionCode

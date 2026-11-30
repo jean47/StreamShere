@@ -138,7 +138,8 @@ fun StreamShereApp() {
                         }
                 }
             },
-            onDismiss = { update = null }
+            onDismiss = { update = null },
+            onOpenPage = { updateService.openDownloadPage(info) }
         )
     }
 

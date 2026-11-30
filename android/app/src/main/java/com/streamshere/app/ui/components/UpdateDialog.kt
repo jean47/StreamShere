@@ -1,6 +1,7 @@
 package com.streamshere.app.ui.components
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
@@ -21,7 +22,8 @@ import com.streamshere.app.update.UpdateInfo
 fun UpdateDialog(
     info: UpdateInfo,
     onDownload: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onOpenPage: (() -> Unit)? = null
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -49,8 +51,15 @@ fun UpdateDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Plus tard", color = TextMuted)
+            Row {
+                if (onOpenPage != null) {
+                    TextButton(onClick = onOpenPage) {
+                        Text("Navigateur", color = TextMuted)
+                    }
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Plus tard", color = TextMuted)
+                }
             }
         }
     )
