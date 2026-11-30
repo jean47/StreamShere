@@ -9,6 +9,7 @@ import com.streamshere.app.update.UpdateService
 import com.streamshere.app.update.UpdateUrlPolicy
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -32,10 +33,12 @@ class UpdateServiceDownloadTest {
     private val apk = "contenu-de-l-apk-de-test".toByteArray()
     private val apkSha = Sha256.of(apk)
     private val version = "0.9.7"
+    private val releaseAssets = "release-assets.githubusercontent.com"
 
     private var sumsBody: String? = null
     private var apkStatus = 200
     private var apkLocation: String? = null
+    private var hop1Target = "/hop2"
 
     @Before
     fun setUp() {
@@ -56,6 +59,10 @@ class UpdateServiceDownloadTest {
                     }
                 }
                 path == "/mirror/apk" -> MiniHttpServer.Response(200, apk)
+                path == "/hop1" -> MiniHttpServer.Response(302, location = hop1Target)
+                path == "/hop2" -> MiniHttpServer.Response(302, location = "/mirror/apk")
+                path == "/hop3" -> MiniHttpServer.Response(302, location = "/hop4")
+                path == "/hop4" -> MiniHttpServer.Response(302, location = "/hop1")
                 else -> MiniHttpServer.Response(404)
             }
         }
@@ -180,6 +187,96 @@ class UpdateServiceDownloadTest {
         assertFalse(Sha256.isValid(apkSha.dropLast(1)))
         assertFalse(Sha256.isValid(""))
         assertFalse(Sha256.matches("pas-une-empreinte", apkSha))
+    }
+
+    @Test
+    fun laRedirectionVersReleaseAssetsEstAutorisee() {
+        val depuis = URI("https://github.com/jean47/StreamShere/releases/download/android-v0.9.7/StreamShere-0.9.7.apk")
+        val cible = "https://$releaseAssets/github-production-release-asset/1/2?sp=r&sig=abc"
+
+        assertTrue("l'hote de redirection des assets doit etre autorise", UpdateUrlPolicy.allows(URI(cible)))
+        assertEquals(releaseAssets, UpdateUrlPolicy.redirect(depuis, cible).host)
+    }
+
+    @Test
+    fun laRedirectionVersObjectsEstAutorisee() {
+        val depuis = URI("https://github.com/jean47/StreamShere/releases/download/android-v0.9.7/StreamShere-0.9.7.apk")
+
+        assertEquals(
+            "objects.githubusercontent.com",
+            UpdateUrlPolicy.redirect(depuis, "https://objects.githubusercontent.com/x").host
+        )
+    }
+
+    @Test
+    fun uneRedirectionVersUnHoteExterneEstRefuseeParLaPolitique() {
+        val depuis = URI("https://github.com/jean47/StreamShere/releases/download/android-v0.9.7/StreamShere-0.9.7.apk")
+
+        assertTrue(runCatching { UpdateUrlPolicy.redirect(depuis, "https://example.com/x.apk") }.isFailure)
+    }
+
+    @Test
+    fun uneRedirectionQuiRetombeEnClairEstRefusee() {
+        val depuis = URI("https://github.com/jean47/StreamShere/releases/download/android-v0.9.7/StreamShere-0.9.7.apk")
+
+        assertTrue(runCatching { UpdateUrlPolicy.redirect(depuis, "http://$releaseAssets/x") }.isFailure)
+        assertTrue(runCatching { UpdateUrlPolicy.redirect(depuis, "http://github.com/x") }.isFailure)
+        assertTrue("le meme hote en HTTPS reste autorise", UpdateUrlPolicy.allows(URI("https://$releaseAssets/x")))
+    }
+
+    @Test
+    fun uneRedirectionRelativeResteEnHttps() {
+        val depuis = URI("https://github.com/a/b/StreamShere-0.9.7.apk")
+
+        val suivant = UpdateUrlPolicy.redirect(depuis, "/assets/StreamShere-0.9.7.apk")
+
+        assertEquals("https", suivant.scheme)
+        assertEquals("github.com", suivant.host)
+    }
+
+    @Test
+    fun unPortInattenduEstRefuse() {
+        assertTrue(UpdateUrlPolicy.allows(URI("https://github.com:443/x")))
+        assertFalse(UpdateUrlPolicy.allows(URI("https://github.com:8443/x")))
+    }
+
+    @Test
+    fun laCasseDeLHoteNEstPasSignificative() {
+        assertTrue(UpdateUrlPolicy.allows(URI("https://GitHub.com/x")))
+        assertTrue(UpdateUrlPolicy.allows(URI("https://Release-Assets.GitHubUserContent.com/x")))
+    }
+
+    @Test
+    fun uneChaineDeRedirectionsEstSuivie() {
+        sumsBody = "$apkSha  StreamShere-$version.apk\n"
+        apkLocation = "$base/hop1"
+
+        val result = runBlocking { service().downloadAndVerify(info()) }
+
+        assertTrue(result.isSuccess)
+    }
+
+    @Test
+    fun uneChaineTropLongueEstRefusee() {
+        sumsBody = "$apkSha  StreamShere-$version.apk\n"
+        apkLocation = "$base/hop3"
+
+        val result = runBlocking { service().downloadAndVerify(info()) }
+
+        assertTrue(result.isFailure)
+        assertTrue(cacheFiles().isEmpty())
+    }
+
+    @Test
+    fun uneRedirectionNonAutoriseeAuMilieuDUneChaineEstRefusee() {
+        sumsBody = "$apkSha  StreamShere-$version.apk\n"
+        apkLocation = "$base/hop1"
+        hop1Target = "https://example.com/StreamShere.apk"
+
+        val result = runBlocking { service().downloadAndVerify(info()) }
+
+        assertTrue(result.isFailure)
+        assertTrue(cacheFiles().isEmpty())
     }
 }
 

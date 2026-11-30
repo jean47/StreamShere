@@ -68,7 +68,7 @@ Une communauté nouvellement créée place son créateur Propriétaire. La fiche
   (`/contents/...?ref=main`, jamais mise en cache), avec repli sur l’URL brute
   `raw.githubusercontent.com/jean47/StreamShere/main/...`.
 - Si `versionCode` est supérieur à celui de l’application, une fenêtre propose d’**installer** la nouvelle version. L’APK est téléchargé par l’application, son empreinte SHA-256 est comparée au `SHA256SUMS.txt` joint à la même release, puis l’installateur Android est lancé. Sans empreinte exploitable, rien n’est installé ; le bouton « Navigateur » ouvre la page de téléchargement en secours.
-- Le téléchargement ne suit que des redirections HTTPS vers `github.com`, `objects.githubusercontent.com`, `raw.githubusercontent.com` et `api.github.com`, et refuse un fichier de plus de 200 Mo.
+- Le téléchargement ne suit que des redirections HTTPS vers `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com` (l’hôte où GitHub sert désormais les assets de release), `raw.githubusercontent.com` et `api.github.com` ; chaque saut est revalidé et un fichier de plus de 200 Mo est refusé.
 - `REQUEST_INSTALL_PACKAGES` n’est acceptable que parce que l’empreinte est vérifiée avant installation : le workflow de release refuse un manifeste qui ne désigne pas l’APK du run, puis joint `SHA256SUMS.txt` à la release.
 - Les données locales sont conservées par la mise à jour.
 

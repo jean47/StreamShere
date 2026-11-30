@@ -25,14 +25,33 @@ data class UpdateInfo(
 /** Règles d'adresse : HTTPS uniquement, hôtes de confiance, boucle locale pour les tests. */
 internal object UpdateUrlPolicy {
 
-    val HOSTS = setOf("github.com", "objects.githubusercontent.com", "raw.githubusercontent.com", "api.github.com")
+    val HOSTS = setOf(
+        "github.com",
+        "objects.githubusercontent.com",
+        // GitHub redirige les assets de release vers cet hôte : sans lui, chaque
+        // téléchargement d'APK est refusé au premier saut.
+        "release-assets.githubusercontent.com",
+        "raw.githubusercontent.com",
+        "api.github.com"
+    )
 
     fun allows(uri: URI, allowInsecureLoopback: Boolean = false): Boolean {
-        val host = uri.host ?: return false
+        val host = uri.host?.lowercase() ?: return false
         if (allowInsecureLoopback && host == "127.0.0.1") {
             return uri.scheme == "http" || uri.scheme == "https"
         }
-        return uri.scheme == "https" && host in HOSTS
+        if (uri.scheme != "https") return false
+        if (uri.port != -1 && uri.port != 443) return false
+        return host in HOSTS
+    }
+
+    /** Résout une redirection et refuse la cible avant tout appel réseau. */
+    fun redirect(current: URI, location: String, allowInsecureLoopback: Boolean = false): URI {
+        val next = current.resolve(location)
+        require(allows(next, allowInsecureLoopback)) {
+            "Téléchargement refusé : adresse non autorisée."
+        }
+        return next
     }
 }
 
@@ -164,7 +183,7 @@ class UpdateService(
                 val location = connection.getHeaderField("Location")
                 connection.disconnect()
                 require(location != null) { "Redirection sans destination." }
-                current = current.resolve(location)
+                current = UpdateUrlPolicy.redirect(current, location, allowInsecureLoopback)
             } else {
                 return connection
             }
