@@ -34,6 +34,16 @@ jobs:
 
       - name: SDK Android
         uses: android-actions/setup-android@v3
+        with:
+          # Le paquet « tools » n'est plus publié par Google : le demander fait échouer
+          # l'action (« Failed to find package 'tools' »). platform-tools suffit ici ;
+          # la plateforme et les build-tools sont installées juste après.
+          packages: "platform-tools"
+
+      - name: Plateforme Android 35 et build-tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
 
       - name: Cache Gradle
         uses: actions/cache@v4
@@ -51,6 +61,8 @@ jobs:
             if [ -z "${!nom}" ]; then
               echo "::error::secret $nom absent"
               manquant=1
+            else
+              echo "secret $nom : présent"
             fi
           done
           exit $manquant
@@ -87,13 +99,71 @@ jobs:
             android/app/build/outputs/apk/release/app-release.apk \
             android/app/build/outputs/bundle/release/app-release.aab
 
-      - name: Vérifier les permissions de l'APK
+      - name: Vérifier les permissions et la mise à jour vérifiée
         run: |
           aapt2=$(ls -1 "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
-          badging=$("$aapt2" dump badging android/app/build/outputs/apk/release/app-release.apk)
-          echo "$badging" | grep -E "^uses-permission" || true
-          if echo "$badging" | grep -q "REQUEST_INSTALL_PACKAGES"; then
-            echo "::error::REQUEST_INSTALL_PACKAGES est revenue : Play Protect bloque l'installation"
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          badging=$("$aapt2" dump badging "$apk")
+          printf '%s\n' "$badging" | grep -E "^uses-permission" || true
+
+          # 0.9.7 installe ses propres mises à jour : la permission est désormais attendue.
+          # Elle n'est acceptable que parce que l'APK est vérifié par empreinte avant
+          # installation ; les contrôles qui suivent figent cette contrepartie.
+          if ! printf '%s\n' "$badging" | grep -q "REQUEST_INSTALL_PACKAGES"; then
+            echo "::error::REQUEST_INSTALL_PACKAGES manquante : la mise à jour vérifiée ne peut pas s'installer"
+            exit 1
+          fi
+
+          # Liste blanche : toute permission nouvelle doit être revue, pas héritée d'une
+          # dépendance. Les permissions propres à l'application (com.streamshere.app.*)
+          # sont admises, les autres non.
+          autorisees="INTERNET CAMERA RECORD_AUDIO REQUEST_INSTALL_PACKAGES ACCESS_NETWORK_STATE"
+          while read -r permission; do
+            case "$permission" in
+              com.streamshere.app.*) continue ;;
+              android.permission.*)
+                courte=${permission#android.permission.}
+                case " $autorisees " in
+                  *" $courte "*) ;;
+                  *) echo "::error::permission non prévue : $permission"; exit 1 ;;
+                esac
+                ;;
+              *) echo "::error::permission inattendue : $permission"; exit 1 ;;
+            esac
+          done < <(printf '%s\n' "$badging" | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p")
+
+          # Aucune de ces permissions dangereuses ne doit accompagner l'installation d'APK.
+          for interdite in REQUEST_DELETE_PACKAGES WRITE_EXTERNAL_STORAGE \
+                           MANAGE_EXTERNAL_STORAGE SYSTEM_ALERT_WINDOW \
+                           PACKAGE_USAGE_STATS QUERY_ALL_PACKAGES READ_SMS \
+                           RECEIVE_BOOT_COMPLETED; do
+            if printf '%s\n' "$badging" | grep -q "$interdite"; then
+              echo "::error::permission $interdite inattendue"
+              exit 1
+            fi
+          done
+
+          # Sauvegarde système coupée : la clé de déchiffrement des jetons ne quitte pas
+          # l'appareil, un chiffré restauré ailleurs serait inutilisable.
+          manifeste=$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")
+          printf '%s\n' "$manifeste" | grep -q "allowBackup.*=false" \
+            || { echo "::error::allowBackup n'est pas false"; exit 1; }
+          printf '%s\n' "$manifeste" | grep -q "dataExtractionRules" \
+            || { echo "::error::dataExtractionRules absente"; exit 1; }
+
+          # Le FileProvider ne sert que le cache des mises à jour, et n'est pas exporté.
+          printf '%s\n' "$manifeste" | grep -q "com.streamshere.app.updates" \
+            || { echo "::error::FileProvider des mises à jour absent"; exit 1; }
+          grep -q "cache-path" android/app/src/main/res/xml/file_paths.xml \
+            || { echo "::error::file_paths.xml ne limite plus le partage au cache"; exit 1; }
+
+          # Sans vérification d'empreinte dans le code, la permission redeviendrait le
+          # signal « appli dangereuse » d'avant 0.9.7.
+          grep -q "Sha256.matches" android/app/src/main/java/com/streamshere/app/update/UpdateService.kt \
+            || { echo "::error::UpdateService n'appelle plus Sha256.matches"; exit 1; }
+          empreinte=$(python3 -c "import json;print(json.load(open('android/updates/latest.json')).get('sha256',''))")
+          if ! printf '%s' "$empreinte" | grep -Eq "^[0-9a-f]{64}$"; then
+            echo "::error::android/updates/latest.json ne porte pas d'empreinte SHA-256 exploitable"
             exit 1
           fi
 
@@ -105,6 +175,31 @@ jobs:
           cp android/app/build/outputs/bundle/release/app-release.aab "release-files/StreamShere-$version.aab"
           ls -l release-files
           echo "VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Vérifier version et empreintes des fichiers produits
+        run: |
+          aapt2=$(ls -1 "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          apk="release-files/StreamShere-$VERSION.apk"
+          badging=$("$aapt2" dump badging "$apk")
+          code=$(printf '%s\n' "$badging" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -1)
+          nom=$(printf '%s\n' "$badging" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -1)
+          attendu_code=$(sed -n 's/.*versionCode = \(.*\)/\1/p' android/app/build.gradle.kts | head -1)
+          attendu_nom=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' android/app/build.gradle.kts | head -1)
+          echo "versionCode=$code (attendu $attendu_code) versionName=$nom (attendu $attendu_nom)"
+          [ "$code" = "$attendu_code" ] || { echo "::error::versionCode $code != $attendu_code"; exit 1; }
+          [ "$nom" = "$attendu_nom" ] || { echo "::error::versionName $nom != $attendu_nom"; exit 1; }
+
+          cd release-files
+          sha256sum "StreamShere-$VERSION.apk" "StreamShere-$VERSION.aab" | tee SHA256SUMS.txt
+          {
+            echo "## StreamShere $VERSION"
+            echo
+            echo "versionCode \`$code\` — versionName \`$nom\`"
+            echo
+            echo '```'
+            cat SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Conserver les fichiers du run
         uses: actions/upload-artifact@v4
