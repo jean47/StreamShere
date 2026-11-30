@@ -4,6 +4,10 @@ Serveur de référence pour encaisser les abonnements StreamShere. **Aucune dép
 
 Ce qui n'y est **pas** : le prélèvement réel. Le jour où tu branches Stripe (ou Mollie, ou Adyen), tu remplaces une fonction — `provider.createCheckout` — et tu laisses le reste tel quel.
 
+## Déploiement
+
+Procédure complète pour un VPS OVH : [`DEPLOIEMENT-OVH.md`](DEPLOIEMENT-OVH.md).
+
 ## Lancer
 
 ```bash
