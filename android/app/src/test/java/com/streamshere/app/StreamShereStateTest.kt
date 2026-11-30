@@ -4,6 +4,9 @@ import com.streamshere.app.data.AppRole
 import com.streamshere.app.data.CommunityRole
 import com.streamshere.app.data.MemoryStore
 import com.streamshere.app.data.NotificationKind
+import com.streamshere.app.ui.theme.Appearance
+import com.streamshere.app.ui.theme.AppearanceMode
+import com.streamshere.app.ui.theme.TextScale
 import com.streamshere.app.ui.StreamShereState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,6 +36,55 @@ class StreamShereStateTest {
         state.deletePost(id)
         assertTrue(state.posts.isEmpty())
         assertTrue(store.posts().isEmpty())
+    }
+
+    @Test
+    fun le_theme_choisi_survit_au_redemarrage() {
+        val store = MemoryStore()
+        val state = StreamShereState(store)
+        try {
+            state.applyAppearance(AppearanceMode.LIGHT)
+            assertEquals(AppearanceMode.LIGHT, Appearance.mode)
+            assertEquals(AppearanceMode.LIGHT, StreamShereState(store).appearance)
+
+            state.applyAppearance(AppearanceMode.AMOLED)
+            assertEquals(AppearanceMode.AMOLED, StreamShereState(store).appearance)
+
+            state.applyAppearance(AppearanceMode.DARK)
+            assertEquals(AppearanceMode.DARK, StreamShereState(store).appearance)
+        } finally {
+            state.applyAppearance(AppearanceMode.DARK)
+        }
+    }
+
+    @Test
+    fun la_taille_du_texte_survit_au_redemarrage() {
+        val store = MemoryStore()
+        val state = StreamShereState(store)
+        try {
+            state.applyTextScale(TextScale.XLARGE)
+            assertEquals(1.3f, Appearance.textScale.factor)
+            assertEquals(TextScale.XLARGE, StreamShereState(store).textScale)
+
+            state.applyTextScale(TextScale.NORMAL)
+            assertEquals(TextScale.NORMAL, StreamShereState(store).textScale)
+        } finally {
+            state.applyTextScale(TextScale.NORMAL)
+        }
+    }
+
+    @Test
+    fun un_seul_theme_est_actif_a_la_fois() {
+        val store = MemoryStore()
+        val state = StreamShereState(store)
+        try {
+            state.applyAppearance(AppearanceMode.AMOLED)
+            state.applyAppearance(AppearanceMode.LIGHT)
+            assertFalse(store.flag("theme_amoled", false))
+            assertTrue(store.flag("theme_light", false))
+        } finally {
+            state.applyAppearance(AppearanceMode.DARK)
+        }
     }
 
     @Test

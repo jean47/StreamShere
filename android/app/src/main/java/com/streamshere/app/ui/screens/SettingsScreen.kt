@@ -54,6 +54,7 @@ fun SettingsScreen(
     onOpenCreatorSubscribers: () -> Unit,
     onOpenBundleAdmin: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenAppearance: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenHelp: () -> Unit,
     onLogout: () -> Unit
@@ -97,6 +98,11 @@ fun SettingsScreen(
                     "${state.unreadNotifications} non lue${if (state.unreadNotifications > 1) "s" else ""}"
                 else "Aucune alerte non lue",
                 onClick = onOpenNotifications
+            )
+            SettingsAction(
+                title = "Apparence",
+                subtitle = "${state.appearance.label} · texte ${state.textScale.label.lowercase()}",
+                onClick = onOpenAppearance
             )
             SettingsSection("Préférences de notification")
             NotificationKind.entries.forEach { kind ->

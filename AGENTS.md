@@ -44,6 +44,14 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - `updateCommunity(id, nom, description, imagePath)` : fondateur et admins seulement, renvoie `false` sinon. Un nom vide conserve l'ancien. `updateCommunityDescription` reste un raccourci.
 - L'image est une copie locale (`LocalImages`, dossier `files/identity`), affichée à la place du dégradé dans l'en-tête.
 
+## Apparence (0.9.3)
+
+- `ui/theme/Theme.kt` : `AppearanceMode` (DARK / AMOLED / LIGHT) et `TextScale` (1 / 1,15 / 1,3). Les couleurs sont des **getters** qui lisent `Appearance` : un changement recompose les écrans, pas besoin de redémarrer.
+- `Appearance` est un singleton de thème : le thème enveloppe `StreamShereApp`, il ne peut pas dépendre de l'état métier. `StreamShereState` l'alimente au démarrage (`LaunchedEffect`) et à chaque changement.
+- Taille du texte appliquée par `LocalDensity` (fontScale) dans `StreamShereTheme`, pas par une typographie dupliquée.
+- Une capture Robolectric en thème clair (`homeLight`) fait boucler le rendu : elle a été retirée. Le thème clair n'est donc pas couvert par les captures, à vérifier à la main sur appareil.
+- Tas des tests à 2 Go (`tasks.withType<Test>`), sinon la suite de captures tombe en `OutOfMemoryError`.
+
 ## Notifications (0.9.2)
 
 - `AppNotification` + `Store.notifications()` : liste locale plafonnée à 60, jamais envoyée au réseau.

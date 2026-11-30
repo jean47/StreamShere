@@ -29,6 +29,7 @@ import com.streamshere.app.ui.screens.RegisterScreen
 import com.streamshere.app.ui.screens.BundleAdminScreen
 import com.streamshere.app.ui.screens.CreatorSubscribersScreen
 import com.streamshere.app.ui.screens.MySubscriptionsScreen
+import com.streamshere.app.ui.screens.AppearanceScreen
 import com.streamshere.app.ui.screens.NotificationsScreen
 import com.streamshere.app.ui.screens.OffersScreen
 import com.streamshere.app.ui.screens.HelpScreen
@@ -37,6 +38,8 @@ import com.streamshere.app.ui.screens.PrivacyScreen
 import com.streamshere.app.ui.screens.PulseScreen
 import com.streamshere.app.ui.screens.SettingsScreen
 import com.streamshere.app.ui.screens.VerifyScreen
+import com.streamshere.app.ui.theme.Appearance
+import com.streamshere.app.ui.theme.AppearanceMode
 import com.streamshere.app.ui.theme.StreamShereTheme
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -158,6 +161,11 @@ class ScreenshotTest {
     fun editProfile() = capture("08-profil-edition") { EditProfileScreen(StreamShereState(), {}) }
 
     @Test
+    fun appearance() = capture("21-apparence") {
+        AppearanceScreen(StreamShereState(), {})
+    }
+
+    @Test
     fun notifications() = capture("20-notifications") {
         val state = StreamShereState().apply {
             publish("Première publication", null)
@@ -168,7 +176,7 @@ class ScreenshotTest {
 
     @Test
     fun settings() = capture("09-reglages") {
-        SettingsScreen(StreamShereState(), {}, {}, null, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        SettingsScreen(StreamShereState(), {}, {}, null, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
     private fun billing(): BillingState =

@@ -39,6 +39,7 @@ import com.streamshere.app.auth.AuthRepository
 import com.streamshere.app.data.AppRole
 import com.streamshere.app.data.BillingStore
 import com.streamshere.app.data.PrefsStore
+import com.streamshere.app.ui.theme.Appearance
 import com.streamshere.app.update.UpdateInfo
 import com.streamshere.app.update.UpdateService
 import com.streamshere.app.ui.components.UpdateDialog
@@ -53,6 +54,7 @@ import com.streamshere.app.ui.screens.LiveDetailScreen
 import com.streamshere.app.ui.screens.LiveScreen
 import com.streamshere.app.ui.screens.LoginScreen
 import com.streamshere.app.ui.screens.MessagesScreen
+import com.streamshere.app.ui.screens.AppearanceScreen
 import com.streamshere.app.ui.screens.NotificationsScreen
 import com.streamshere.app.ui.screens.OnboardingScreen
 import com.streamshere.app.ui.screens.ProfileScreen
@@ -88,6 +90,11 @@ fun StreamShereApp() {
     var update by remember { mutableStateOf<UpdateInfo?>(null) }
     var updateMessage by remember { mutableStateOf<String?>(null) }
     val navController = rememberNavController()
+
+    LaunchedEffect(Unit) {
+        Appearance.mode = state.appearance
+        Appearance.textScale = state.textScale
+    }
     val entry by navController.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val mainRoutes = listOf("home", "explore", "live", "messages", "communities")
@@ -216,6 +223,9 @@ fun StreamShereApp() {
                     onOpenNotifications = { navController.navigate("notifications") }
                 )
             }
+            composable("appearance") {
+                AppearanceScreen(state, onBack = { navController.popBackStack() })
+            }
             composable("notifications") {
                 NotificationsScreen(state, onBack = { navController.popBackStack() })
             }
@@ -313,6 +323,7 @@ fun StreamShereApp() {
                     onOpenCreatorSubscribers = { navController.navigate("creator-subscribers") },
                     onOpenBundleAdmin = { navController.navigate("bundle-admin") },
                     onOpenNotifications = { navController.navigate("notifications") },
+                    onOpenAppearance = { navController.navigate("appearance") },
                     onOpenPrivacy = { navController.navigate("privacy") },
                     onOpenHelp = { navController.navigate("help") },
                     onLogout = {

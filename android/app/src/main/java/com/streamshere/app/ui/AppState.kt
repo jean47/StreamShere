@@ -26,6 +26,9 @@ import com.streamshere.app.data.StoredConversation
 import com.streamshere.app.data.StoredLive
 import com.streamshere.app.data.StoredMessage
 import com.streamshere.app.data.AppNotification
+import com.streamshere.app.ui.theme.Appearance
+import com.streamshere.app.ui.theme.AppearanceMode
+import com.streamshere.app.ui.theme.TextScale
 import com.streamshere.app.data.NotificationKind
 import com.streamshere.app.data.PostComment
 import com.streamshere.app.data.StoredNotification
@@ -67,6 +70,22 @@ class StreamShereState(val store: Store = MemoryStore()) {
     var notificationsEnabled by mutableStateOf(store.flag("notifications", true))
     var activityVisible by mutableStateOf(store.flag("activity", true))
     var query by mutableStateOf("")
+
+    var appearance by mutableStateOf(
+        when {
+            store.flag("theme_light", false) -> AppearanceMode.LIGHT
+            store.flag("theme_amoled", false) -> AppearanceMode.AMOLED
+            else -> AppearanceMode.DARK
+        }
+    )
+
+    var textScale by mutableStateOf(
+        when {
+            store.flag("text_xlarge", false) -> TextScale.XLARGE
+            store.flag("text_large", false) -> TextScale.LARGE
+            else -> TextScale.NORMAL
+        }
+    )
 
     val currentUser: Creator
         get() = Creator(
@@ -576,6 +595,20 @@ class StreamShereState(val store: Store = MemoryStore()) {
                 StoredNotification(it.id, it.kind.name, it.title, it.body, it.time, it.createdAt, it.read)
             }
         )
+    }
+
+    fun applyAppearance(mode: AppearanceMode) {
+        appearance = mode
+        Appearance.mode = mode
+        store.setFlag("theme_light", mode == AppearanceMode.LIGHT)
+        store.setFlag("theme_amoled", mode == AppearanceMode.AMOLED)
+    }
+
+    fun applyTextScale(scale: TextScale) {
+        textScale = scale
+        Appearance.textScale = scale
+        store.setFlag("text_large", scale == TextScale.LARGE)
+        store.setFlag("text_xlarge", scale == TextScale.XLARGE)
     }
 
     fun applyActivityVisibility(enabled: Boolean) {

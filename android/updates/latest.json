@@ -1,6 +1,6 @@
 {
-  "version": "0.9.2",
-  "versionCode": 15,
-  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.9.2/StreamShere-0.9.2.apk",
-  "notes": "Centre de notifications local, préférences par catégorie, cloche avec compteur."
+  "version": "0.9.3",
+  "versionCode": 16,
+  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.9.3/StreamShere-0.9.3.apk",
+  "notes": "Apparence : thème sombre, noir absolu ou clair, et taille du texte (normal, grand, très grand)."
 }

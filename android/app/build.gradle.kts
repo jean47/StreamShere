@@ -42,8 +42,8 @@ android {
         applicationId = "com.streamshere.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 15
-        versionName = "0.9.2"
+        versionCode = 16
+        versionName = "0.9.3"
     }
 
     signingConfigs {
@@ -85,6 +85,12 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
     }
+}
+
+// Les captures Robolectric tiennent plusieurs écrans en mémoire : le tas par défaut (512 Mo)
+// suffit à la compilation mais pas à la suite complète.
+tasks.withType<Test>().configureEach {
+    maxHeapSize = "2g"
 }
 
 dependencies {
