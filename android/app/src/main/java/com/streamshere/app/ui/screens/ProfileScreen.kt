@@ -2,6 +2,7 @@ package com.streamshere.app.ui.screens
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,10 +12,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -31,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -41,6 +46,8 @@ import com.streamshere.app.data.Post
 import com.streamshere.app.ui.StreamShereState
 import com.streamshere.app.ui.components.AppRoleBadge
 import com.streamshere.app.ui.components.GradientAvatar
+import com.streamshere.app.ui.components.LocalImage
+import com.streamshere.app.ui.components.PostCommentsSheet
 import com.streamshere.app.ui.components.GuideCard
 import com.streamshere.app.ui.components.IconCircle
 import com.streamshere.app.ui.components.NameWithBadge
@@ -64,6 +71,7 @@ fun ProfileScreen(
     val mine = state.posts
     var editTarget by remember { mutableStateOf<Post?>(null) }
     var deleteTarget by remember { mutableStateOf<Post?>(null) }
+    var commentTarget by remember { mutableStateOf<Post?>(null) }
     val context = LocalContext.current
     val share = rememberPostSharer { id -> state.markShared(id) }
 
@@ -77,12 +85,20 @@ fun ProfileScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(150.dp)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF2B1B4D), NeonViolet, CyanAccent)
-                        )
-                    )
             ) {
+                if (state.bannerPath.isNotBlank()) {
+                    LocalImage(path = state.bannerPath, modifier = Modifier.fillMaxSize())
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF2B1B4D), NeonViolet, CyanAccent)
+                                )
+                            )
+                    )
+                }
                 Box(Modifier.padding(12.dp)) {
                     IconCircle(
                         icon = Icons.AutoMirrored.Filled.ArrowBack,
@@ -106,7 +122,22 @@ fun ProfileScreen(
         item {
             Column(Modifier.padding(horizontal = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    GradientAvatar(user, 76.dp, ring = true)
+                    if (state.avatarPath.isNotBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .size(76.dp)
+                                .clip(CircleShape)
+                                .border(2.dp, NeonViolet, CircleShape)
+                        ) {
+                            LocalImage(
+                                path = state.avatarPath,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+                    } else {
+                        GradientAvatar(user, 76.dp, ring = true)
+                    }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         NameWithBadge(user, style = MaterialTheme.typography.titleLarge)
@@ -185,7 +216,7 @@ fun ProfileScreen(
                         post = post,
                         liked = post.id in state.liked,
                         onLike = { state.toggleLike(post.id) },
-                        onComment = { state.addComment(post.id) },
+                        onComment = { commentTarget = post },
                         onShare = { share(post) },
                         onEdit = { editTarget = post },
                         onDelete = { deleteTarget = post },
@@ -194,6 +225,15 @@ fun ProfileScreen(
                 }
             }
         }
+    }
+
+    commentTarget?.let { post ->
+        PostCommentsSheet(
+            post = post,
+            comments = state.commentsFor(post.id),
+            onDismiss = { commentTarget = null },
+            onSend = { text -> state.addPostComment(post.id, text) }
+        )
     }
 
     editTarget?.let { post ->

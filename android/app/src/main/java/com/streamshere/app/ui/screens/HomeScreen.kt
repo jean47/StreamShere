@@ -59,6 +59,7 @@ import com.streamshere.app.ui.components.GuideCard
 import com.streamshere.app.ui.components.IconCircle
 import com.streamshere.app.ui.components.LocalImage
 import com.streamshere.app.ui.components.PostCard
+import com.streamshere.app.ui.components.PostCommentsSheet
 import com.streamshere.app.ui.components.SearchPill
 import com.streamshere.app.ui.components.StreamShereLogo
 import com.streamshere.app.ui.components.authFieldColors
@@ -159,13 +160,11 @@ fun HomeScreen(
     }
 
     commentTarget?.let { post ->
-        CommentDialog(
+        PostCommentsSheet(
             post = post,
+            comments = state.commentsFor(post.id),
             onDismiss = { commentTarget = null },
-            onConfirm = {
-                state.addComment(post.id)
-                commentTarget = null
-            }
+            onSend = { text -> state.addPostComment(post.id, text) }
         )
     }
 
@@ -324,43 +323,6 @@ private fun ComposerAction(icon: ImageVector, label: String, onClick: () -> Unit
         Spacer(Modifier.width(4.dp))
         Text(label, color = TextMuted, fontSize = 11.sp)
     }
-}
-
-@Composable
-private fun CommentDialog(post: Post, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    var comment by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = SurfaceDark,
-        title = { Text("Commenter", color = TextPrimary) },
-        text = {
-            Column {
-                Text(
-                    post.text.take(80),
-                    color = TextMuted,
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Spacer(Modifier.height(10.dp))
-                TextField(
-                    value = comment,
-                    onValueChange = { comment = it },
-                    placeholder = { Text("Ton commentaire…", color = TextMuted) },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = authFieldColors()
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm, enabled = comment.isNotBlank()) {
-                Text("Publier", color = VioletBright)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Annuler", color = TextMuted)
-            }
-        }
-    )
 }
 
 @Composable

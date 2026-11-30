@@ -42,7 +42,16 @@ data class StoredCommunity(
     val name: String,
     val description: String,
     val members: List<StoredMember>,
-    val joined: Boolean
+    val joined: Boolean,
+    val imagePath: String = ""
+)
+
+data class StoredPostComment(
+    val id: String,
+    val authorName: String,
+    val authorHandle: String,
+    val text: String,
+    val time: String
 )
 
 data class StoredCommunityPost(
@@ -66,6 +75,8 @@ interface Store {
     var userName: String
     var userHandle: String
     var userBio: String
+    var userAvatarPath: String
+    var userBannerPath: String
 
     fun posts(): List<StoredPost>
     fun savePosts(list: List<StoredPost>)
@@ -88,6 +99,9 @@ interface Store {
     fun lives(): List<StoredLive>
     fun saveLives(list: List<StoredLive>)
 
+    fun postComments(): Map<String, List<StoredPostComment>>
+    fun savePostComments(comments: Map<String, List<StoredPostComment>>)
+
     fun flag(key: String, default: Boolean): Boolean
     fun setFlag(key: String, value: Boolean)
 }
@@ -96,6 +110,8 @@ class MemoryStore : Store {
     override var userName: String = "Jakobobo"
     override var userHandle: String = "@jakobobo"
     override var userBio: String = ""
+    override var userAvatarPath: String = ""
+    override var userBannerPath: String = ""
 
     private var storedPosts: List<StoredPost> = emptyList()
     private var storedConversations: List<StoredConversation> = emptyList()
@@ -124,6 +140,14 @@ class MemoryStore : Store {
     override fun communities() = storedCommunities
     override fun saveCommunities(list: List<StoredCommunity>) {
         storedCommunities = list
+    }
+
+    private var storedPostComments: Map<String, List<StoredPostComment>> = emptyMap()
+
+    override fun postComments(): Map<String, List<StoredPostComment>> = storedPostComments
+
+    override fun savePostComments(comments: Map<String, List<StoredPostComment>>) {
+        storedPostComments = comments
     }
 
     override fun communityPosts(communityId: String) =
@@ -164,6 +188,14 @@ class PrefsStore(context: Context) : Store {
     override var userBio: String
         get() = prefs.getString("user_bio", "").orEmpty()
         set(value) = prefs.edit().putString("user_bio", value).apply()
+
+    override var userAvatarPath: String
+        get() = prefs.getString("user_avatar", "").orEmpty()
+        set(value) = prefs.edit().putString("user_avatar", value).apply()
+
+    override var userBannerPath: String
+        get() = prefs.getString("user_banner", "").orEmpty()
+        set(value) = prefs.edit().putString("user_banner", value).apply()
 
     override fun posts(): List<StoredPost> {
         val array = runCatching { JSONArray(prefs.getString("posts", "[]")) }.getOrNull()
@@ -269,7 +301,8 @@ class PrefsStore(context: Context) : Store {
                     name = item.optString("name"),
                     description = item.optString("description"),
                     members = readMembers(item.opt("members"), joined),
-                    joined = joined
+                    joined = joined,
+                    imagePath = item.optString("image_path")
                 )
             }.getOrNull()
         }
@@ -317,6 +350,7 @@ class PrefsStore(context: Context) : Store {
                     .put("description", community.description)
                     .put("members", members)
                     .put("joined", community.joined)
+                    .put("image_path", community.imagePath)
             )
         }
         prefs.edit().putString("communities", array.toString()).apply()
@@ -350,6 +384,46 @@ class PrefsStore(context: Context) : Store {
             )
         }
         prefs.edit().putString("community_posts_$communityId", array.toString()).apply()
+    }
+
+    override fun postComments(): Map<String, List<StoredPostComment>> {
+        val raw = prefs.getString("post_comments", "{}") ?: "{}"
+        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return emptyMap()
+        val result = mutableMapOf<String, List<StoredPostComment>>()
+        root.keys().forEach { postId ->
+            val array = root.optJSONArray(postId) ?: return@forEach
+            result[postId] = (0 until array.length()).mapNotNull { index ->
+                array.optJSONObject(index)?.let { item ->
+                    StoredPostComment(
+                        id = item.optString("id"),
+                        authorName = item.optString("author_name"),
+                        authorHandle = item.optString("author_handle"),
+                        text = item.optString("text"),
+                        time = item.optString("time")
+                    )
+                }
+            }
+        }
+        return result
+    }
+
+    override fun savePostComments(comments: Map<String, List<StoredPostComment>>) {
+        val root = JSONObject()
+        comments.forEach { (postId, list) ->
+            val array = JSONArray()
+            list.forEach { comment ->
+                array.put(
+                    JSONObject()
+                        .put("id", comment.id)
+                        .put("author_name", comment.authorName)
+                        .put("author_handle", comment.authorHandle)
+                        .put("text", comment.text)
+                        .put("time", comment.time)
+                )
+            }
+            root.put(postId, array)
+        }
+        prefs.edit().putString("post_comments", root.toString()).apply()
     }
 
     override fun appRoles(): Map<String, String> {

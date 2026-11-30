@@ -1,6 +1,6 @@
 {
-  "version": "0.9.0",
-  "versionCode": 13,
-  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.9.0/StreamShere-0.9.0.apk",
-  "notes": "Broadcast : création de live, caméra, clé RTMPS chiffrée. Communautés : description modifiable."
+  "version": "0.9.1",
+  "versionCode": 14,
+  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.9.1/StreamShere-0.9.1.apk",
+  "notes": "Identité personnalisable, éditeur PULSE avec brouillons, communautés modifiables (nom, image, description), commentaires."
 }

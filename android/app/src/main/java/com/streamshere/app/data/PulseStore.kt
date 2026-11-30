@@ -20,6 +20,39 @@ class PulseStore(context: Context) {
 
     fun reports(): List<PulseReport> = decodeReports(prefs.getString(KEY_REPORTS, null))
 
+    fun drafts(): List<PulseDraft> = decodeDrafts(prefs.getString(KEY_DRAFTS, null))
+
+    fun saveDraft(
+        path: String,
+        caption: String,
+        hashtags: List<String>,
+        trimStartMs: Long,
+        trimEndMs: Long,
+        durationMs: Long,
+        existingId: String? = null,
+        now: Long = System.currentTimeMillis()
+    ): PulseDraft {
+        val draft = PulseDraft(
+            id = existingId ?: UUID.randomUUID().toString(),
+            path = path,
+            caption = caption.trim(),
+            hashtags = hashtags,
+            trimStartMs = trimStartMs,
+            trimEndMs = trimEndMs,
+            durationMs = durationMs,
+            createdAt = now
+        )
+        val others = drafts().filterNot { it.id == draft.id }
+        prefs.edit().putString(KEY_DRAFTS, encodeDrafts(others + draft)).apply()
+        return draft
+    }
+
+    fun deleteDraft(id: String, deleteFile: Boolean = true) {
+        val all = drafts()
+        if (deleteFile) all.firstOrNull { it.id == id }?.let { runCatching { File(it.path).delete() } }
+        prefs.edit().putString(KEY_DRAFTS, encodeDrafts(all.filterNot { it.id == id })).apply()
+    }
+
     fun muted(): Boolean = prefs.getBoolean(KEY_MUTED, false)
 
     fun setMuted(value: Boolean) {
@@ -217,6 +250,45 @@ class PulseStore(context: Context) {
         }.getOrDefault(emptyList())
     }
 
+    private fun encodeDrafts(list: List<PulseDraft>): String {
+        val array = JSONArray()
+        list.forEach { draft ->
+            array.put(
+                JSONObject()
+                    .put("id", draft.id)
+                    .put("path", draft.path)
+                    .put("caption", draft.caption)
+                    .put("hashtags", JSONArray(draft.hashtags))
+                    .put("trimStartMs", draft.trimStartMs)
+                    .put("trimEndMs", draft.trimEndMs)
+                    .put("durationMs", draft.durationMs)
+                    .put("createdAt", draft.createdAt)
+            )
+        }
+        return array.toString()
+    }
+
+    private fun decodeDrafts(raw: String?): List<PulseDraft> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                val json = array.optJSONObject(index) ?: return@mapNotNull null
+                val tags = json.optJSONArray("hashtags") ?: JSONArray()
+                PulseDraft(
+                    id = json.optString("id"),
+                    path = json.optString("path"),
+                    caption = json.optString("caption"),
+                    hashtags = (0 until tags.length()).map { tags.optString(it) },
+                    trimStartMs = json.optLong("trimStartMs"),
+                    trimEndMs = json.optLong("trimEndMs"),
+                    durationMs = json.optLong("durationMs"),
+                    createdAt = json.optLong("createdAt")
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
     private fun encodeReports(list: List<PulseReport>): String {
         val array = JSONArray()
         list.forEach { report ->
@@ -252,6 +324,7 @@ class PulseStore(context: Context) {
         const val KEY_VIDEOS = "videos"
         const val KEY_FOLLOWING = "following"
         const val KEY_REPORTS = "reports"
+        const val KEY_DRAFTS = "drafts"
         const val KEY_MUTED = "muted"
     }
 }

@@ -26,6 +26,14 @@ data class Post(
     val shares: Int = 0
 )
 
+data class PostComment(
+    val id: String,
+    val authorName: String,
+    val authorHandle: String,
+    val text: String,
+    val time: String
+)
+
 data class LiveStream(
     val id: String,
     val title: String,
@@ -55,7 +63,8 @@ data class Community(
     val name: String,
     val description: String = "",
     val members: List<CommunityMember> = emptyList(),
-    val colors: List<Color> = emptyList()
+    val colors: List<Color> = emptyList(),
+    val imagePath: String = ""
 ) {
     val memberCountLabel: String
         get() = if (members.size <= 1) "${members.size} membre" else "${members.size} membres"

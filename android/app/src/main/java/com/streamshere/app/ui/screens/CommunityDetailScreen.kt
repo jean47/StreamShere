@@ -32,6 +32,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.Composable
@@ -40,6 +43,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import com.streamshere.app.data.LocalImages
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -54,6 +60,7 @@ import com.streamshere.app.ui.components.CommunityRoleChip
 import com.streamshere.app.ui.components.GuideCard
 import com.streamshere.app.ui.components.RoleLegend
 import com.streamshere.app.ui.components.SectionHeader
+import com.streamshere.app.ui.components.LocalImage
 import com.streamshere.app.ui.components.authFieldColors
 import com.streamshere.app.ui.theme.CyanAccent
 import com.streamshere.app.ui.theme.LiveRed
@@ -114,18 +121,23 @@ fun CommunityDetailScreen(state: StreamShereState, communityId: String, onBack: 
                 Box(
                     modifier = Modifier
                         .size(64.dp)
+                        .clip(RoundedCornerShape(18.dp))
                         .background(
                             Brush.linearGradient(community.colors.ifEmpty { listOf(NeonViolet, CyanAccent) }),
                             RoundedCornerShape(18.dp)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        community.name.take(1),
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 24.sp
-                    )
+                    if (community.imagePath.isNotBlank()) {
+                        LocalImage(path = community.imagePath, modifier = Modifier.fillMaxSize())
+                    } else {
+                        Text(
+                            community.name.take(1),
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 24.sp
+                        )
+                    }
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
@@ -256,11 +268,13 @@ fun CommunityDetailScreen(state: StreamShereState, communityId: String, onBack: 
     }
 
     if (editDescriptionDialog) {
-        EditDescriptionDialog(
-            initial = community.description,
+        EditCommunityDialog(
+            initialName = community.name,
+            initialDescription = community.description,
+            initialImagePath = community.imagePath,
             onDismiss = { editDescriptionDialog = false },
-            onSave = { text ->
-                state.updateCommunityDescription(communityId, text)
+            onSave = { newName, newDescription, newImage ->
+                state.updateCommunity(communityId, newName, newDescription, newImage)
                 editDescriptionDialog = false
             }
         )
@@ -460,36 +474,97 @@ fun CommunityRoleRow(member: CommunityMember) {
 }
 
 @Composable
-private fun EditDescriptionDialog(
-    initial: String,
+private fun EditCommunityDialog(
+    initialName: String,
+    initialDescription: String,
+    initialImagePath: String,
     onDismiss: () -> Unit,
-    onSave: (String) -> Unit
+    onSave: (name: String, description: String, imagePath: String) -> Unit
 ) {
-    var text by remember { mutableStateOf(initial) }
+    val context = LocalContext.current
+    var name by remember { mutableStateOf(initialName) }
+    var description by remember { mutableStateOf(initialDescription) }
+    var imagePath by remember { mutableStateOf(initialImagePath) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        LocalImages.import(context, uri, "community")?.let { imagePath = it }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = SurfaceDark,
-        title = { Text("Description de la communauté", color = TextPrimary) },
+        title = { Text("Modifier la communauté", color = TextPrimary) },
         text = {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(SurfaceElevated),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (imagePath.isNotBlank()) {
+                            LocalImage(path = imagePath, modifier = Modifier.fillMaxSize())
+                        } else {
+                            Text(
+                                name.take(1).ifBlank { "?" },
+                                color = TextMuted,
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column {
+                        TextButton(onClick = {
+                            picker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }) {
+                            Text("Choisir une image", color = CyanAccent, fontSize = 11.sp)
+                        }
+                        if (imagePath.isNotBlank()) {
+                            TextButton(onClick = {
+                                LocalImages.delete(imagePath)
+                                imagePath = ""
+                            }) {
+                                Text("Retirer", color = TextMuted, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
                 TextField(
-                    value = text,
-                    onValueChange = { text = it },
-                    placeholder = { Text("Décris la communauté", color = TextMuted) },
-                    minLines = 4,
+                    value = name,
+                    onValueChange = { name = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Nom de la communauté", color = TextMuted) },
+                    singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     colors = authFieldColors()
                 )
-                Spacer(Modifier.height(8.dp))
+                TextField(
+                    value = description,
+                    onValueChange = { description = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Description", color = TextMuted) },
+                    minLines = 3,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = authFieldColors()
+                )
                 Text(
-                    "Visible par tous les membres.",
+                    "Nom, image et description sont visibles par tous les membres.",
                     color = TextMuted,
                     fontSize = 11.sp
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(text) }) {
+            TextButton(
+                onClick = { onSave(name, description, imagePath) },
+                enabled = name.trim().isNotBlank()
+            ) {
                 Text("Enregistrer", color = NeonViolet)
             }
         },

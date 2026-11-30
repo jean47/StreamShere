@@ -25,7 +25,9 @@ import com.streamshere.app.data.StoredMember
 import com.streamshere.app.data.StoredConversation
 import com.streamshere.app.data.StoredLive
 import com.streamshere.app.data.StoredMessage
+import com.streamshere.app.data.PostComment
 import com.streamshere.app.data.StoredPost
+import com.streamshere.app.data.StoredPostComment
 
 private val palette = listOf(
     listOf(Color(0xFFA855F7), Color(0xFF22D3EE)),
@@ -42,12 +44,15 @@ class StreamShereState(val store: Store = MemoryStore()) {
     var name by mutableStateOf(store.userName)
     var handle by mutableStateOf(store.userHandle)
     var bio by mutableStateOf(store.userBio)
+    var avatarPath by mutableStateOf(store.userAvatarPath)
+    var bannerPath by mutableStateOf(store.userBannerPath)
 
     val posts = mutableStateListOf<Post>()
     val conversations = mutableStateListOf<Conversation>()
     val communities = mutableStateListOf<Community>()
     val lives = mutableStateListOf<LiveStream>()
     val messages = mutableStateMapOf<String, List<Message>>()
+    val postComments = mutableStateMapOf<String, List<PostComment>>()
     val liked = mutableStateListOf<String>()
     val joined = mutableStateListOf<String>()
     val appRoles = mutableStateMapOf<String, AppRole>()
@@ -95,6 +100,12 @@ class StreamShereState(val store: Store = MemoryStore()) {
         }
         joined.clear()
         joined.addAll(storedCommunities.filter { it.joined }.map { it.id })
+        postComments.clear()
+        runCatching { store.postComments() }.getOrDefault(emptyMap()).forEach { (postId, list) ->
+            postComments[postId] = list.map {
+                PostComment(it.id, it.authorName, it.authorHandle, it.text, it.time)
+            }
+        }
         lives.clear()
         lives.addAll(runCatching { store.lives() }.getOrDefault(emptyList()).map { it.toLive(currentUser) })
         messages.clear()
@@ -135,11 +146,30 @@ class StreamShereState(val store: Store = MemoryStore()) {
         persistPosts()
     }
 
-    fun addComment(postId: String) {
+    fun commentsFor(postId: String): List<PostComment> = postComments[postId].orEmpty()
+
+    fun addPostComment(postId: String, text: String) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        val existing = commentsFor(postId)
+        val comment = PostComment(
+            id = newId("c"),
+            authorName = name,
+            authorHandle = handle,
+            text = clean,
+            time = "à l'instant"
+        )
+        postComments[postId] = existing + comment
+        store.savePostComments(
+            postComments.mapValues { (_, list) ->
+                list.map { StoredPostComment(it.id, it.authorName, it.authorHandle, it.text, it.time) }
+            }
+        )
         val index = posts.indexOfFirst { it.id == postId }
-        if (index < 0) return
-        posts[index] = posts[index].copy(comments = posts[index].comments + 1)
-        persistPosts()
+        if (index >= 0) {
+            posts[index] = posts[index].copy(comments = existing.size + 1)
+            persistPosts()
+        }
     }
 
     fun toggleLike(postId: String) {
@@ -153,15 +183,25 @@ class StreamShereState(val store: Store = MemoryStore()) {
         persistPosts()
     }
 
-    fun updateProfile(newName: String, newHandle: String, newBio: String) {
+    fun updateProfile(
+        newName: String,
+        newHandle: String,
+        newBio: String,
+        newAvatarPath: String = avatarPath,
+        newBannerPath: String = bannerPath
+    ) {
         val cleanName = newName.trim()
         if (cleanName.length >= 2) name = cleanName
         val cleanHandle = newHandle.trim().removePrefix("@").filter { it.isLetterOrDigit() || it == '_' }
         if (cleanHandle.isNotBlank()) handle = "@$cleanHandle"
         bio = newBio.trim()
+        avatarPath = newAvatarPath
+        bannerPath = newBannerPath
         store.userName = name
         store.userHandle = handle
         store.userBio = bio
+        store.userAvatarPath = avatarPath
+        store.userBannerPath = bannerPath
         for (index in posts.indices) {
             posts[index] = posts[index].copy(author = currentUser)
         }
@@ -207,7 +247,11 @@ class StreamShereState(val store: Store = MemoryStore()) {
         }
     }
 
-    fun createCommunity(communityName: String, communityDescription: String = "") {
+    fun createCommunity(
+        communityName: String,
+        communityDescription: String = "",
+        imagePath: String = ""
+    ) {
         val cleanName = communityName.trim()
         if (cleanName.isBlank()) return
         val id = newId("k")
@@ -219,7 +263,8 @@ class StreamShereState(val store: Store = MemoryStore()) {
                 name = cleanName,
                 description = communityDescription.trim().ifBlank { "Communauté créée par $name." },
                 members = listOf(owner),
-                colors = colorsFor(cleanName)
+                colors = colorsFor(cleanName),
+                imagePath = imagePath
             )
         )
         joined.add(id)
@@ -227,15 +272,31 @@ class StreamShereState(val store: Store = MemoryStore()) {
         persistCommunities()
     }
 
-    /** Le fondateur et les admins peuvent modifier la description, à tout moment. */
-    fun updateCommunityDescription(communityId: String, description: String): Boolean {
+    /** Le fondateur et les admins peuvent modifier nom, description et image, à tout moment. */
+    fun updateCommunity(
+        communityId: String,
+        name: String,
+        description: String,
+        imagePath: String
+    ): Boolean {
         val index = communities.indexOfFirst { it.id == communityId }
         if (index < 0) return false
         val role = communities[index].roleOf(handle) ?: CommunityRole.MEMBER
         if (role != CommunityRole.OWNER && role != CommunityRole.ADMIN) return false
-        communities[index] = communities[index].copy(description = description.trim())
+        val current = communities[index]
+        val cleanName = name.trim().ifBlank { current.name }
+        communities[index] = current.copy(
+            name = cleanName,
+            description = description.trim(),
+            imagePath = imagePath
+        )
         persistCommunities()
         return true
+    }
+
+    fun updateCommunityDescription(communityId: String, description: String): Boolean {
+        val current = communities.firstOrNull { it.id == communityId } ?: return false
+        return updateCommunity(communityId, current.name, description, current.imagePath)
     }
 
     fun toggleJoin(communityId: String) {
@@ -463,7 +524,8 @@ class StreamShereState(val store: Store = MemoryStore()) {
                     name = community.name,
                     description = community.description,
                     members = community.members.map { StoredMember(it.id, it.name, it.handle, it.role.name) },
-                    joined = community.id in joined
+                    joined = community.id in joined,
+                    imagePath = community.imagePath
                 )
             }
         )

@@ -56,6 +56,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
@@ -63,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -77,6 +79,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamshere.app.data.PulseComment
+import com.streamshere.app.data.PulseDraft
+import com.streamshere.app.data.PulseEditor
 import com.streamshere.app.data.PulseFeed
 import com.streamshere.app.data.PulseFlow
 import com.streamshere.app.data.PulseStore
@@ -123,6 +127,10 @@ fun PulseScreen(
     var flow by remember { mutableStateOf(PulseFlow.POUR_TOI) }
     var importing by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<String?>(null) }
+    var editingDraft by remember { mutableStateOf<PulseDraft?>(null) }
+    var drafts by remember { mutableStateOf(store.drafts()) }
+    var showDrafts by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
     var commentsFor by remember { mutableStateOf<PulseVideo?>(null) }
     var editTarget by remember { mutableStateOf<PulseVideo?>(null) }
     var deleteTarget by remember { mutableStateOf<PulseVideo?>(null) }
@@ -153,6 +161,7 @@ fun PulseScreen(
         scope.launch {
             val path = withContext(Dispatchers.IO) { store.importFrom(uri) }
             importing = false
+            editingDraft = null
             pendingImport = path
         }
     }
@@ -215,6 +224,8 @@ fun PulseScreen(
             flow = flow,
             onFlow = { flow = it },
             onBack = onBack,
+            draftCount = drafts.size,
+            onDrafts = { showDrafts = true },
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
@@ -243,20 +254,69 @@ fun PulseScreen(
             }
         }
 
-        pendingImport?.let { path ->
-            PulseCreateOverlay(
-                path = path,
-                onCancel = { pendingImport = null },
-                onPublish = { caption, tags ->
-                    store.publish(
-                        path = path,
-                        caption = caption,
-                        hashtags = tags,
-                        author = state.handle
-                    )
+        val editorPath = pendingImport ?: editingDraft?.path
+        if (editorPath != null) {
+            val draft = editingDraft
+            val duration by produceState(initialValue = 0L, editorPath) {
+                value = withContext(Dispatchers.IO) { PulseEditor.durationMs(editorPath) }
+            }
+            PulseEditorOverlay(
+                path = editorPath,
+                initialCaption = draft?.caption.orEmpty(),
+                initialTags = draft?.hashtags?.joinToString(" ").orEmpty(),
+                initialStartMs = draft?.trimStartMs ?: 0L,
+                initialEndMs = draft?.trimEndMs ?: duration,
+                durationMs = duration,
+                exporting = exporting,
+                onCancel = {
                     pendingImport = null
-                    flow = PulseFlow.NOUVEAUTES
-                    reload()
+                    editingDraft = null
+                },
+                onSaveDraft = { caption, tags, start, end ->
+                    store.saveDraft(editorPath, caption, tags, start, end, duration, draft?.id)
+                    drafts = store.drafts()
+                    pendingImport = null
+                    editingDraft = null
+                },
+                onPublish = { caption, tags, start, end ->
+                    scope.launch {
+                        exporting = true
+                        val finalPath = if (PulseEditor.needsTrim(start, end, duration)) {
+                            withContext(Dispatchers.IO) {
+                                PulseEditor.exportTrimmed(context, editorPath, start, end)
+                            } ?: editorPath
+                        } else {
+                            editorPath
+                        }
+                        store.publish(
+                            path = finalPath,
+                            caption = caption,
+                            hashtags = tags,
+                            author = state.handle
+                        )
+                        draft?.let { store.deleteDraft(it.id, deleteFile = finalPath != it.path) }
+                        drafts = store.drafts()
+                        exporting = false
+                        pendingImport = null
+                        editingDraft = null
+                        flow = PulseFlow.NOUVEAUTES
+                        reload()
+                    }
+                }
+            )
+        }
+
+        if (showDrafts) {
+            PulseDraftsSheet(
+                drafts = drafts,
+                onDismiss = { showDrafts = false },
+                onResume = { draft ->
+                    editingDraft = draft
+                    showDrafts = false
+                },
+                onDelete = { draft ->
+                    store.deleteDraft(draft.id)
+                    drafts = store.drafts()
                 }
             )
         }
@@ -334,6 +394,8 @@ private fun PulseHeader(
     flow: PulseFlow,
     onFlow: (PulseFlow) -> Unit,
     onBack: () -> Unit,
+    draftCount: Int,
+    onDrafts: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
@@ -358,6 +420,18 @@ private fun PulseHeader(
                     brush = Brush.horizontalGradient(listOf(CyanAccent, VioletBright))
                 )
             )
+            Spacer(Modifier.weight(1f))
+            if (draftCount > 0) {
+                Text(
+                    "Brouillons ($draftCount)",
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                    modifier = Modifier
+                        .background(SurfaceDark.copy(alpha = 0.72f), RoundedCornerShape(50))
+                        .clickable { onDrafts() }
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                )
+            }
         }
         Row(
             modifier = Modifier
@@ -960,14 +1034,31 @@ private fun PulseReportDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PulseCreateOverlay(
+private fun PulseEditorOverlay(
     path: String,
+    initialCaption: String,
+    initialTags: String,
+    initialStartMs: Long,
+    initialEndMs: Long,
+    durationMs: Long,
+    exporting: Boolean,
     onCancel: () -> Unit,
-    onPublish: (caption: String, hashtags: List<String>) -> Unit
+    onSaveDraft: (caption: String, tags: List<String>, startMs: Long, endMs: Long) -> Unit,
+    onPublish: (caption: String, tags: List<String>, startMs: Long, endMs: Long) -> Unit
 ) {
-    var caption by remember { mutableStateOf("") }
-    var tags by remember { mutableStateOf("") }
+    var caption by remember(path) { mutableStateOf(initialCaption) }
+    var tags by remember(path) { mutableStateOf(initialTags) }
+    val max = durationMs.coerceAtLeast(1L).toFloat()
+    var range by remember(path) {
+        mutableStateOf(
+            (initialStartMs.toFloat().coerceIn(0f, max))..(initialEndMs.toFloat().coerceIn(0f, max))
+        )
+    }
+    val startMs = range.start.toLong()
+    val endMs = range.endInclusive.toLong()
+    val keptMs = (endMs - startMs).coerceAtLeast(0)
 
     Column(
         modifier = Modifier
@@ -976,17 +1067,17 @@ private fun PulseCreateOverlay(
             .statusBarsPadding()
             .navigationBarsPadding()
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Nouvelle vidéo",
+                if (initialCaption.isBlank()) "Nouvelle vidéo" else "Brouillon",
                 color = TextPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f)
             )
-            IconButton(onClick = onCancel) {
+            IconButton(onClick = onCancel, enabled = !exporting) {
                 Icon(Icons.Filled.Close, contentDescription = "Annuler", tint = TextMuted)
             }
         }
@@ -999,6 +1090,20 @@ private fun PulseCreateOverlay(
         ) {
             PulsePlayer(path = path, active = true, modifier = Modifier.fillMaxSize())
         }
+
+        Text(
+            "Découpe : ${formatTime(startMs)} → ${formatTime(endMs)}  ·  ${keptMs / 1000} s gardées sur ${durationMs / 1000} s",
+            color = TextMuted,
+            fontSize = 11.sp
+        )
+        RangeSlider(
+            value = range,
+            onValueChange = { newRange ->
+                if (newRange.endInclusive - newRange.start >= 1000f) range = newRange
+            },
+            valueRange = 0f..max,
+            enabled = !exporting
+        )
 
         OutlinedTextField(
             value = caption,
@@ -1022,20 +1127,114 @@ private fun PulseCreateOverlay(
             ),
             shape = RoundedCornerShape(12.dp)
         )
-        Button(
-            onClick = { onPublish(caption, parseHashtags(tags)) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(46.dp),
-            shape = RoundedCornerShape(14.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = NeonViolet,
-                contentColor = Color.White
-            )
-        ) {
-            Text("Publier", fontSize = 14.sp)
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TextButton(
+                onClick = { onSaveDraft(caption, parseHashtags(tags), startMs, endMs) },
+                enabled = !exporting,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text("Garder en brouillon", color = TextMuted, fontSize = 12.sp)
+            }
+            Button(
+                onClick = { onPublish(caption, parseHashtags(tags), startMs, endMs) },
+                enabled = !exporting,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(46.dp),
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = NeonViolet,
+                    contentColor = Color.White
+                )
+            ) {
+                Text(if (exporting) "Découpe…" else "Publier", fontSize = 13.sp)
+            }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PulseDraftsSheet(
+    drafts: List<PulseDraft>,
+    onDismiss: () -> Unit,
+    onResume: (PulseDraft) -> Unit,
+    onDelete: (PulseDraft) -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceDark,
+        contentColor = TextPrimary
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(
+                "Brouillons",
+                color = TextPrimary,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (drafts.isEmpty()) {
+                Text(
+                    "Aucun brouillon. Garde une vidéo de côté pour la retravailler plus tard.",
+                    color = TextMuted,
+                    fontSize = 12.sp
+                )
+            } else {
+                LazyColumn(modifier = Modifier.height(260.dp)) {
+                    items(drafts) { draft ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp)
+                        ) {
+                            Text(
+                                draft.caption.ifBlank { "Sans description" },
+                                color = TextPrimary,
+                                fontSize = 13.sp,
+                                maxLines = 2
+                            )
+                            Text(
+                                "${draft.durationMs / 1000} s · ${formatTime(draft.trimStartMs)} → ${formatTime(draft.trimEndMs)}",
+                                color = TextMuted,
+                                fontSize = 10.sp
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    "Reprendre",
+                                    color = CyanAccent,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier
+                                        .clickable { onResume(draft) }
+                                        .padding(vertical = 4.dp)
+                                )
+                                Text(
+                                    "Supprimer",
+                                    color = LiveRed,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier
+                                        .clickable { onDelete(draft) }
+                                        .padding(vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+}
+
+private fun formatTime(ms: Long): String {
+    val total = (ms / 1000).coerceAtLeast(0)
+    return String.format(Locale.FRANCE, "%d:%02d", total / 60, total % 60)
 }
 
 private fun parseHashtags(raw: String): List<String> =

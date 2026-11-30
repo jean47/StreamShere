@@ -35,6 +35,69 @@ class StreamShereStateTest {
     }
 
     @Test
+    fun le_nom_et_l_image_d_une_communaute_se_modifient() {
+        val store = MemoryStore()
+        val state = StreamShereState(store)
+        state.createCommunity("Ancien nom", "Description")
+        val id = state.communities.first().id
+
+        assertTrue(state.updateCommunity(id, "  Nouveau nom  ", "Texte", "/data/logo.jpg"))
+        val updated = state.communities.first()
+        assertEquals("Nouveau nom", updated.name)
+        assertEquals("/data/logo.jpg", updated.imagePath)
+        assertEquals("Nouveau nom", store.communities().first().name)
+        assertEquals("/data/logo.jpg", store.communities().first().imagePath)
+    }
+
+    @Test
+    fun un_nom_vide_conserve_l_ancien() {
+        val state = StreamShereState(MemoryStore())
+        state.createCommunity("Les Rétros")
+        val id = state.communities.first().id
+        assertTrue(state.updateCommunity(id, "   ", "desc", ""))
+        assertEquals("Les Rétros", state.communities.first().name)
+    }
+
+    @Test
+    fun un_membre_ne_renomme_pas_la_communaute() {
+        val state = StreamShereState(MemoryStore())
+        state.createCommunity("Les Rétros")
+        val id = state.communities.first().id
+        state.addCommunityMember(id, "Nora", "@nora")
+        val owner = state.handle
+        state.handle = "@nora"
+        assertFalse(state.updateCommunity(id, "Pirate", "", ""))
+        assertEquals("Les Rétros", state.communities.first().name)
+        state.handle = owner
+    }
+
+    @Test
+    fun un_commentaire_est_conserve_avec_son_auteur() {
+        val store = MemoryStore()
+        val state = StreamShereState(store)
+        state.publish("Un post", null)
+        val postId = state.posts.first().id
+
+        state.addPostComment(postId, "  Premier commentaire  ")
+        state.addPostComment(postId, "Deuxième")
+
+        val comments = state.commentsFor(postId)
+        assertEquals(2, comments.size)
+        assertEquals("Premier commentaire", comments.first().text)
+        assertEquals(state.handle, comments.first().authorHandle)
+        assertEquals(2, state.posts.first().comments)
+        assertEquals(2, store.postComments()[postId]?.size)
+    }
+
+    @Test
+    fun un_commentaire_vide_est_ignore() {
+        val state = StreamShereState(MemoryStore())
+        state.publish("Un post", null)
+        state.addPostComment(state.posts.first().id, "   ")
+        assertTrue(state.commentsFor(state.posts.first().id).isEmpty())
+    }
+
+    @Test
     fun la_description_d_une_communaute_se_definit_a_la_creation() {
         val state = StreamShereState(MemoryStore())
         state.createCommunity("Les Rétros", "  On parle de vieux jeux.  ")

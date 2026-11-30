@@ -40,8 +40,21 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 
 ## Communautés
 
-- `createCommunity(nom, description)` : description saisie à la création, texte par défaut si vide.
-- `updateCommunityDescription(id, texte)` : fondateur et admins seulement, renvoie `false` sinon. Modifiable à tout moment depuis la fiche communauté (icône crayon).
+- `createCommunity(nom, description, imagePath)` : description et image saisies à la création, texte par défaut si vide.
+- `updateCommunity(id, nom, description, imagePath)` : fondateur et admins seulement, renvoie `false` sinon. Un nom vide conserve l'ancien. `updateCommunityDescription` reste un raccourci.
+- L'image est une copie locale (`LocalImages`, dossier `files/identity`), affichée à la place du dégradé dans l'en-tête.
+
+## Identité
+
+- `Store.userAvatarPath` / `userBannerPath` : chemins locaux, jamais des URI de galerie (non stables).
+- `EditProfileScreen` : bannière + avatar au choix, bio limitée à 280 caractères, aperçu direct.
+- `ui/components/LocalImage.kt` : décodage hors du fil principal, fond neutre si le fichier manque.
+
+## Commentaires
+
+- `PostComment` + `Store.postComments()` : fil persisté par publication, avec auteur et horodatage.
+- `ui/components/PostCommentsSheet.kt` : fil ouvert depuis le compteur de commentaires (accueil et profil).
+- Le compteur `Post.comments` est resynchronisé sur le nombre réel de commentaires enregistrés.
 
 ## PULSE (prototype local, 0.7.0)
 
@@ -50,6 +63,7 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - Aucun réseau : les vidéos importées sont copiées dans le stockage privé (l’URI de la galerie n’est pas stable).
 - Le prototype ne fait pas d’upload : le vrai pipeline (transcodage, HLS, CDN) est décrit dans `docs/pulse/plan-technique.md`.
 - 0.8.0 : réponses aux commentaires (`parentId`, suppression en cascade des réponses), signalements locaux (`reports`), modification et suppression de ses propres vidéos, commentaires désactivables par vidéo, mode muet persistant.
+- 0.9.1 : éditeur PULSE (découpe via `media3-transformer`, brouillons persistés), durée lue par `MediaMetadataRetriever` hors du fil principal.
 - `scripts/pulse-transcode.sh` : pipeline réel source → HLS 4 rendus + miniature, manifeste JSON sur stdout. L’échelle se raisonne sur le **petit côté** (« 720p » = 1280x720 comme 720x1280) ; testé par `scripts/pulse-transcode.test.sh` (16 cas, ffmpeg requis).
 - `docs/pulse/openapi.yaml` : contrat d’API indépendant du langage du serveur. À maintenir avec le plan.
 
