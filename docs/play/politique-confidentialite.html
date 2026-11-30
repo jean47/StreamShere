@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Politique de confidentialité — StreamShere</title>
+<meta name="description" content="Politique de confidentialité de l'application StreamShere : aucune donnée collectée, tout reste sur votre appareil.">
+<style>
+  :root {
+    --bg: #07060e;
+    --surface: #12111c;
+    --text: #f2f3f7;
+    --muted: #a8adc0;
+    --cyan: #22d3ee;
+    --violet: #8b5cf6;
+    --border: #26243a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    padding: 0 20px 80px;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  header {
+    padding: 56px 0 28px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 36px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-weight: 700;
+    letter-spacing: .02em;
+    font-size: 20px;
+  }
+  .mark {
+    width: 44px; height: 44px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet));
+    display: grid; place-items: center;
+    color: #0b0a14; font-size: 24px; font-weight: 800;
+  }
+  h1 { font-size: clamp(26px, 5vw, 36px); line-height: 1.2; margin: 26px 0 10px; }
+  .lead { color: var(--muted); font-size: 17px; margin: 0; }
+  h2 {
+    font-size: 20px;
+    margin: 44px 0 12px;
+    padding-top: 18px;
+    border-top: 1px solid var(--border);
+  }
+  h2:first-of-type { border-top: none; padding-top: 0; }
+  p, li { color: #dcdee8; }
+  strong { color: #fff; }
+  a { color: var(--cyan); text-decoration: none; border-bottom: 1px solid rgba(34, 211, 238, .35); }
+  a:hover { border-bottom-color: var(--cyan); }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--cyan);
+    border-radius: 10px;
+    padding: 18px 20px;
+    margin: 24px 0;
+  }
+  .card p { margin: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  code {
+    background: #1b1928;
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-size: 14px;
+  }
+  footer {
+    margin-top: 56px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><span class="mark">S</span> StreamShere</div>
+    <h1>Politique de confidentialité</h1>
+    <p class="lead">Dernière mise à jour : 27 novembre 2026 — application Android 0.6.1 et suivantes.</p>
+  </header>
+
+  <div class="card">
+    <p><strong>En résumé.</strong> StreamShere ne collecte aucune donnée personnelle. Tout ce que vous saisissez reste sur votre téléphone. Aucune information n'est envoyée à un serveur StreamShere, parce qu'il n'existe pas encore de serveur StreamShere.</p>
+  </div>
+
+  <h2>Qui est responsable</h2>
+  <p>StreamShere est un projet indépendant développé par Jean (jean47).<br>
+  Contact : <a href="mailto:jean47@users.noreply.github.com">jean47@users.noreply.github.com</a></p>
+
+  <h2>Quelles données sont traitées</h2>
+  <p><strong>Données saisies dans l'application.</strong> Nom, identifiant, biographie, photo de profil, publications, messages, communautés, réglages. Elles sont enregistrées uniquement dans le stockage privé de l'application, sur votre appareil. Elles ne quittent pas l'appareil et ne sont transmises à personne.</p>
+  <p><strong>Aucune donnée technique collectée.</strong> Pas de compte distant, pas d'identifiant publicitaire, pas d'outil de mesure d'audience, pas de rapport de plantage automatique, pas de géolocalisation.</p>
+  <p><strong>Aucune publicité, aucun traceur tiers.</strong> L'application n'intègre ni régie publicitaire ni kit de suivi.</p>
+
+  <h2>Les seuls échanges réseau</h2>
+  <p>L'application contacte GitHub (<code>github.com</code>, <code>api.github.com</code>) à deux moments :</p>
+  <ul>
+    <li><strong>Recherche de mise à jour.</strong> Elle lit un fichier public (<code>latest.json</code>) qui contient le numéro de la dernière version et son adresse de téléchargement. La requête ne contient aucune donnée personnelle. Comme pour toute connexion à un site web, GitHub reçoit techniquement l'adresse IP de l'appareil et l'heure de la requête, et applique sa propre politique de confidentialité.</li>
+    <li><strong>Téléchargement d'une mise à jour.</strong> Il s'effectue dans votre navigateur, sur votre demande, depuis la page des versions publiées.</li>
+  </ul>
+  <p>Aucun autre domaine n'est contacté.</p>
+
+  <h2>Ce que vous pouvez supprimer, et comment</h2>
+  <p>Tout est sur votre appareil :</p>
+  <ul>
+    <li><strong>Effacer une publication, un message, une communauté</strong> : depuis l'application.</li>
+    <li><strong>Tout effacer</strong> : Réglages Android → Applications → StreamShere → Stockage → Effacer les données.</li>
+    <li><strong>Désinstaller</strong> : supprime définitivement l'ensemble des données locales.</li>
+  </ul>
+  <p>Comme il n'existe aucune copie distante, la suppression est immédiate et totale.</p>
+
+  <h2>Enfants</h2>
+  <p>L'application n'est pas destinée aux enfants de moins de 13 ans et ne collecte aucune donnée les concernant.</p>
+
+  <h2>Vos droits</h2>
+  <p>Le règlement général sur la protection des données (RGPD) vous donne des droits d'accès, de rectification, d'effacement, de limitation, d'opposition et de portabilité. Comme aucune donnée n'est détenue par StreamShere, ces droits s'exercent directement sur votre appareil : vous avez la maîtrise complète des informations enregistrées. Pour toute question, écrivez à l'adresse de contact ci-dessus.</p>
+
+  <h2>Modifications</h2>
+  <p>Cette politique évoluera avec l'arrivée d'un serveur : hébergement des comptes, synchronisation entre appareils, messagerie entre utilisateurs. Toute version qui collectera des données le dira explicitement ici, avant sa mise en ligne, avec la date de la nouvelle version.</p>
+
+  <h2>Historique</h2>
+  <table>
+    <thead><tr><th>Date</th><th>Version</th><th>Changement</th></tr></thead>
+    <tbody>
+      <tr><td>27 novembre 2026</td><td>1</td><td>Première version. Application entièrement locale.</td></tr>
+    </tbody>
+  </table>
+
+  <footer>
+    StreamShere — Stream, Share, Connect.<br>
+    Source de cette page : <a href="https://github.com/jean47/StreamShere">github.com/jean47/StreamShere</a>
+  </footer>
+</div>
+</body>
+</html>

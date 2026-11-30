@@ -1,0 +1,639 @@
+openapi: 3.1.0
+info:
+  title: StreamShere API — PULSE
+  version: 1.0.0-draft
+  description: |
+    Contrat d'interface du module PULSE. Ce fichier est indépendant de l'implémentation :
+    il fixe ce que le serveur doit exposer, quel que soit le langage retenu (Ktor, Node, autre).
+
+    Règles générales :
+    - Authentification par jeton `Bearer` (JWT), sauf `GET /v1/config` et `GET /v1/health`.
+    - Pagination par curseur (`cursor`), jamais par décalage : un flux bouge pendant la lecture.
+    - Les erreurs suivent un corps unique `{ "error": { "code", "message" } }`.
+    - Toute écriture sensible accepte `Idempotency-Key`.
+    - Les URL de lecture sont signées et expirent ; les octets vidéo ne passent jamais par l'API.
+
+servers:
+  - url: https://api.streamshere.example/v1
+    description: production (à remplacer)
+
+tags:
+  - name: config
+  - name: videos
+  - name: feed
+  - name: social
+  - name: comments
+  - name: creators
+  - name: moderation
+  - name: admin
+
+paths:
+  /health:
+    get:
+      tags: [config]
+      summary: État du service
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, const: ok }
+                  version: { type: string }
+
+  /config:
+    get:
+      tags: [config]
+      summary: Drapeaux de fonctionnalités
+      description: |
+        Un client qui reçoit `pulse_enabled: false` masque l'onglet PULSE sans casser le reste
+        de l'application. Ces valeurs sont modifiables depuis StreamSphere Admin et journalisées.
+      security: []
+      responses:
+        '200':
+          description: Drapeaux courants
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  pulse_enabled: { type: boolean }
+                  pulse_upload_enabled: { type: boolean }
+                  pulse_recommendations_enabled: { type: boolean }
+                  pulse_challenges_enabled: { type: boolean }
+                  pulse_live_clip_enabled: { type: boolean }
+                  pulse_monetization_enabled: { type: boolean }
+                  max_duration_seconds: { type: integer, example: 180 }
+                  max_upload_bytes: { type: integer, example: 524288000 }
+                  allowed_formats:
+                    type: array
+                    items: { type: string }
+                    example: [mp4, mov, webm]
+
+  /videos:
+    post:
+      tags: [videos]
+      summary: Créer une vidéo et obtenir une URL d'upload
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [duration_seconds, size_bytes]
+              properties:
+                caption: { type: string, maxLength: 500 }
+                hashtags:
+                  type: array
+                  maxItems: 10
+                  items: { type: string, pattern: '^[a-zA-Z0-9_]{1,40}$' }
+                duration_seconds: { type: number, minimum: 1, maximum: 180 }
+                size_bytes: { type: integer, minimum: 1 }
+                content_type: { type: string, example: video/mp4 }
+                visibility: { type: string, enum: [public, unlisted, private], default: public }
+      responses:
+        '201':
+          description: Vidéo créée, en attente de l'upload
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  video:
+                    $ref: '#/components/schemas/Video'
+                  upload:
+                    type: object
+                    properties:
+                      url: { type: string, format: uri }
+                      method: { type: string, const: PUT }
+                      expires_at: { type: string, format: date-time }
+                      max_bytes: { type: integer }
+        '402':
+          description: Quota de stockage ou d'upload dépassé
+        '422':
+          description: Métadonnées invalides (durée, taille, format)
+
+  /videos/{id}/source:
+    put:
+      tags: [videos]
+      summary: Envoyer le fichier source (reprise possible)
+      description: |
+        Accepte `Content-Range` pour reprendre un envoi interrompu. Le serveur répond 308 tant que
+        le fichier est incomplet.
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+        - name: Content-Range
+          in: header
+          schema: { type: string, example: 'bytes 0-1048575/52428800' }
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        '204':
+          description: Fichier complet
+        '308':
+          description: Reprise attendue, en-tête `Range` renvoyé
+        '409':
+          description: Dépassement de la taille annoncée
+        '410':
+          description: URL d'upload expirée
+
+  /videos/{id}/publish:
+    post:
+      tags: [videos]
+      summary: Lancer le transcodage
+      responses:
+        '202':
+          description: Job accepté
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, enum: [processing] }
+        '409':
+          description: Aucun fichier source reçu
+        '403':
+          description: "`pulse_upload_enabled` désactivé, ou compte restreint"
+
+  /videos/{id}:
+    get:
+      tags: [videos]
+      summary: Métadonnées et URL de lecture
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      responses:
+        '200':
+          description: Vidéo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  video: { $ref: '#/components/schemas/Video' }
+                  playback:
+                    $ref: '#/components/schemas/Playback'
+        '404':
+          description: Inconnue ou supprimée
+    patch:
+      tags: [videos]
+      summary: Modifier description, hashtags, commentaires, visibilité
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                caption: { type: string, maxLength: 500 }
+                hashtags:
+                  type: array
+                  maxItems: 10
+                  items: { type: string }
+                comments_enabled: { type: boolean }
+                visibility: { type: string, enum: [public, unlisted, private] }
+      responses:
+        '200':
+          description: Vidéo mise à jour
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Video' }
+        '403':
+          description: Pas le propriétaire
+    delete:
+      tags: [videos]
+      summary: Supprimer une vidéo
+      description: Suppression logique immédiate, purge des fichiers sous 30 jours.
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      responses:
+        '204':
+          description: Supprimée
+        '403':
+          description: Pas le propriétaire
+
+  /feed:
+    get:
+      tags: [feed]
+      summary: Flux PULSE
+      parameters:
+        - name: flow
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [for_you, following, new, trending, gaming, streaming, communities, favorites]
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 10 }
+      responses:
+        '200':
+          description: Page de vidéos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Video' }
+                  next_cursor: { type: string, nullable: true }
+                  reason:
+                    type: string
+                    description: Explication du classement (audit, transparence)
+                    example: engagement_pondéré_et_fraîcheur
+
+  /videos/{id}/view:
+    post:
+      tags: [social]
+      summary: Déclarer une lecture
+      description: |
+        Alimente les statistiques et le futur moteur de recommandation. Un événement par lecture
+        significative (plus de 1 s), envoyé au changement de page ou à la sortie.
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seconds_watched]
+              properties:
+                seconds_watched: { type: number, minimum: 0 }
+                completed: { type: boolean }
+                source: { type: string, enum: [for_you, following, new, trending, profile, community, share] }
+      responses:
+        '202':
+          description: Événement enregistré
+
+  /videos/{id}/like:
+    post:
+      tags: [social]
+      summary: Aimer une vidéo
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      responses:
+        '204': { description: OK }
+    delete:
+      tags: [social]
+      summary: Retirer son j'aime
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      responses:
+        '204': { description: OK }
+
+  /videos/{id}/favorite:
+    post:
+      tags: [social]
+      summary: Ajouter aux favoris
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      responses:
+        '204': { description: OK }
+    delete:
+      tags: [social]
+      summary: Retirer des favoris
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      responses:
+        '204': { description: OK }
+
+  /videos/{id}/comments:
+    get:
+      tags: [comments]
+      summary: Commentaires d'une vidéo
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Commentaires, réponses imbriquées sous leur parent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Comment' }
+                  next_cursor: { type: string, nullable: true }
+        '403':
+          description: Commentaires désactivés
+    post:
+      tags: [comments]
+      summary: Publier un commentaire ou une réponse
+      parameters:
+        - $ref: '#/components/parameters/VideoId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 1000 }
+                parent_id:
+                  type: string
+                  description: Identifiant du commentaire parent, pour une réponse
+      responses:
+        '201':
+          description: Commentaire créé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Comment' }
+        '403':
+          description: Commentaires désactivés, utilisateur bloqué ou restreint
+        '429':
+          description: Limitation anti-spam
+
+  /comments/{id}:
+    delete:
+      tags: [comments]
+      summary: Supprimer un commentaire
+      description: Autorisé à l'auteur du commentaire, au créateur de la vidéo et aux modérateurs.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: Supprimé }
+        '403': { description: Non autorisé }
+
+  /creators/{handle}/videos:
+    get:
+      tags: [creators]
+      summary: Vidéos publiques d'un créateur
+      parameters:
+        - name: handle
+          in: path
+          required: true
+          schema: { type: string }
+        - name: cursor
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Vidéos, épinglées en tête
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Video' }
+                  next_cursor: { type: string, nullable: true }
+
+  /creators/{handle}/analytics:
+    get:
+      tags: [creators]
+      summary: Statistiques du créateur
+      description: Accessible au créateur et aux rôles explicitement autorisés, jamais publiquement.
+      parameters:
+        - name: handle
+          in: path
+          required: true
+          schema: { type: string }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Indicateurs agrégés
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  views: { type: integer }
+                  unique_viewers: { type: integer }
+                  watch_time_seconds: { type: integer }
+                  average_watch_seconds: { type: number }
+                  completion_rate: { type: number }
+                  likes: { type: integer }
+                  comments: { type: integer }
+                  shares: { type: integer }
+                  favorites: { type: integer }
+                  new_followers: { type: integer }
+                  discovery_sources:
+                    type: object
+                    additionalProperties: { type: integer }
+        '403':
+          description: Statistiques d'autrui
+
+  /reports:
+    post:
+      tags: [moderation]
+      summary: Signaler une vidéo, un commentaire ou un profil
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [target_type, target_id, reason]
+              properties:
+                target_type: { type: string, enum: [video, comment, profile] }
+                target_id: { type: string }
+                reason:
+                  type: string
+                  enum: [spam, harcelement, contenu_violent, contenu_sexuel, haine, droits_auteur, autre]
+                details: { type: string, maxLength: 1000 }
+      responses:
+        '201':
+          description: Signalement enregistré
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { type: string }
+                  status: { type: string, const: open }
+
+  /admin/moderation/queue:
+    get:
+      tags: [admin]
+      summary: File de modération
+      description: Rôles requis. Les signalements sont triés par gravité et par signaux automatiques.
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, enum: [open, in_review, resolved], default: open }
+      responses:
+        '200':
+          description: Signalements
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Report' }
+        '403':
+          description: Rôle insuffisant
+
+  /admin/moderation/{id}/decision:
+    post:
+      tags: [admin]
+      summary: Décider d'un signalement
+      description: Toute décision est journalisée (qui, quoi, pourquoi, quand) et notifiée à l'auteur.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, reason]
+              properties:
+                action:
+                  type: string
+                  enum: [aucune_action, avertir, masquer, retirer, restreindre_compte, suspendre]
+                reason: { type: string, minLength: 10, maxLength: 1000 }
+                notify_author: { type: boolean, default: true }
+      responses:
+        '204': { description: Décision enregistrée }
+        '403': { description: Rôle insuffisant }
+
+components:
+  parameters:
+    VideoId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      schema: { type: string }
+
+  schemas:
+    Video:
+      type: object
+      properties:
+        id: { type: string }
+        owner:
+          type: object
+          properties:
+            handle: { type: string }
+            display_name: { type: string }
+            avatar_url: { type: string, nullable: true }
+        caption: { type: string }
+        hashtags:
+          type: array
+          items: { type: string }
+        status:
+          type: string
+          enum: [draft, uploading, processing, published, failed, removed]
+        visibility: { type: string, enum: [public, unlisted, private] }
+        comments_enabled: { type: boolean }
+        duration_seconds: { type: number }
+        width: { type: integer }
+        height: { type: integer }
+        thumbnail_url: { type: string, format: uri }
+        created_at: { type: string, format: date-time }
+        published_at: { type: string, format: date-time, nullable: true }
+        counts:
+          type: object
+          properties:
+            likes: { type: integer }
+            comments: { type: integer }
+            views: { type: integer }
+            favorites: { type: integer }
+        viewer:
+          type: object
+          description: Relations de l'appelant avec cette vidéo
+          properties:
+            liked: { type: boolean }
+            favorite: { type: boolean }
+            following_author: { type: boolean }
+        sound:
+          type: object
+          nullable: true
+          properties:
+            id: { type: string }
+            title: { type: string }
+            license: { type: string, enum: [original, owned, licensed, royalty_free] }
+
+    Playback:
+      type: object
+      properties:
+        hls_url: { type: string, format: uri }
+        expires_at: { type: string, format: date-time }
+        renditions:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string, example: 720p }
+              width: { type: integer }
+              height: { type: integer }
+              bandwidth_bps: { type: integer }
+
+    Comment:
+      type: object
+      properties:
+        id: { type: string }
+        video_id: { type: string }
+        parent_id: { type: string, nullable: true }
+        author:
+          type: object
+          properties:
+            handle: { type: string }
+            display_name: { type: string }
+        body: { type: string }
+        status: { type: string, enum: [visible, hidden, removed] }
+        created_at: { type: string, format: date-time }
+        replies:
+          type: array
+          items: { $ref: '#/components/schemas/Comment' }
+
+    Report:
+      type: object
+      properties:
+        id: { type: string }
+        target_type: { type: string, enum: [video, comment, profile] }
+        target_id: { type: string }
+        reason: { type: string }
+        details: { type: string, nullable: true }
+        status: { type: string, enum: [open, in_review, resolved] }
+        created_at: { type: string, format: date-time }
+        signals:
+          type: array
+          description: Signaux automatiques, indicatifs — ils ne décident pas
+          items: { type: string }
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+security:
+  - bearerAuth: []

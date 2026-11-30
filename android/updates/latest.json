@@ -1,0 +1,6 @@
+{
+  "version": "0.9.6",
+  "versionCode": 19,
+  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.9.6/StreamShere-0.9.6.apk",
+  "notes": "Comptes réels : inscription et connexion via Supabase. Le mode invité reste disponible sans réseau."
+}

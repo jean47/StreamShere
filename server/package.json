@@ -1,0 +1,10 @@
+{
+  "name": "streamshere-payments",
+  "private": true,
+  "type": "module",
+  "description": "Serveur de paiement de référence pour les abonnements StreamShere",
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test"
+  }
+}
