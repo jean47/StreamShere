@@ -86,6 +86,62 @@ class PulseStoreTest {
     }
 
     @Test
+    fun une_reponse_est_rattachee_a_son_parent() {
+        val video = store.publish("/tmp/a.mp4", "", emptyList(), "@jean")
+        store.addComment(video.id, "@a", "question ?")
+        val root = store.videos().first().comments.first()
+        store.addComment(video.id, "@b", "réponse", parentId = root.id)
+        val comments = store.videos().first().comments
+        assertEquals(2, comments.size)
+        assertEquals(root.id, comments.last().parentId)
+    }
+
+    @Test
+    fun supprimer_un_parent_supprime_ses_reponses() {
+        val video = store.publish("/tmp/a.mp4", "", emptyList(), "@jean")
+        store.addComment(video.id, "@a", "question ?")
+        val root = store.videos().first().comments.first()
+        store.addComment(video.id, "@b", "réponse", parentId = root.id)
+        store.deleteComment(video.id, root.id)
+        assertTrue(store.videos().first().comments.isEmpty())
+    }
+
+    @Test
+    fun la_modification_change_description_et_hashtags() {
+        val video = store.publish("/tmp/a.mp4", "avant", listOf("vieux"), "@jean")
+        store.edit(video.id, "  après  ", listOf("neuf", "propre"))
+        val stored = store.videos().first()
+        assertEquals("après", stored.caption)
+        assertEquals(listOf("neuf", "propre"), stored.hashtags)
+    }
+
+    @Test
+    fun les_commentaires_peuvent_etre_desactives() {
+        val video = store.publish("/tmp/a.mp4", "", emptyList(), "@jean")
+        assertTrue(store.videos().first().commentsEnabled)
+        store.setCommentsEnabled(video.id, false)
+        assertFalse(PulseStore(ApplicationProvider.getApplicationContext()).videos().first().commentsEnabled)
+    }
+
+    @Test
+    fun un_signalement_est_conserve() {
+        val video = store.publish("/tmp/a.mp4", "", emptyList(), "@jean")
+        store.report("video", video.id, "Spam")
+        store.report("comment", "c1", "Harcèlement")
+        val reports = PulseStore(ApplicationProvider.getApplicationContext()).reports()
+        assertEquals(2, reports.size)
+        assertEquals("video", reports.first().targetType)
+        assertEquals("Harcèlement", reports.last().reason)
+    }
+
+    @Test
+    fun le_mode_muet_persiste() {
+        assertFalse(store.muted())
+        store.setMuted(true)
+        assertTrue(PulseStore(ApplicationProvider.getApplicationContext()).muted())
+    }
+
+    @Test
     fun des_donnees_corrompues_ne_font_pas_planter() {
         ApplicationProvider.getApplicationContext<android.content.Context>()
             .getSharedPreferences("pulse", android.content.Context.MODE_PRIVATE)

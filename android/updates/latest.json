@@ -1,6 +1,6 @@
 {
-  "version": "0.7.0",
-  "versionCode": 11,
-  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.7.0/StreamShere-0.7.0.apk",
-  "notes": "PULSE (prototype local) : flux vertical plein écran, import de vidéos, likes, commentaires, favoris, abonnements."
+  "version": "0.8.0",
+  "versionCode": 12,
+  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.8.0/StreamShere-0.8.0.apk",
+  "notes": "PULSE : réponses aux commentaires, signalement, modification et suppression de ses vidéos, mode muet."
 }

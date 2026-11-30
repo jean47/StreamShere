@@ -35,6 +35,9 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - `ui/screens/PulseScreen.kt` : `VerticalPager`, en-tête PULSE, rail d’actions, feuille de commentaires, surcouche de publication. `ui/components/PulsePlayer.kt` : ExoPlayer, une seule instance active.
 - Aucun réseau : les vidéos importées sont copiées dans le stockage privé (l’URI de la galerie n’est pas stable).
 - Le prototype ne fait pas d’upload : le vrai pipeline (transcodage, HLS, CDN) est décrit dans `docs/pulse/plan-technique.md`.
+- 0.8.0 : réponses aux commentaires (`parentId`, suppression en cascade des réponses), signalements locaux (`reports`), modification et suppression de ses propres vidéos, commentaires désactivables par vidéo, mode muet persistant.
+- `scripts/pulse-transcode.sh` : pipeline réel source → HLS 4 rendus + miniature, manifeste JSON sur stdout. L’échelle se raisonne sur le **petit côté** (« 720p » = 1280x720 comme 720x1280) ; testé par `scripts/pulse-transcode.test.sh` (16 cas, ffmpeg requis).
+- `docs/pulse/openapi.yaml` : contrat d’API indépendant du langage du serveur. À maintenir avec le plan.
 
 ## Contenus dupliqués à garder alignés
 

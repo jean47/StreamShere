@@ -350,5 +350,8 @@ Tant que ces six points ne sont pas tranchés, la phase 1 ne peut pas commencer 
 | Le classement est-il explicable ? | oui, formule à quatre termes, testée |
 | Le plafond par créateur est-il utile ? | oui, sans lui un seul auteur occupe le flux |
 | Que reste-t-il à valider sur appareil réel ? | lecture des formats exotiques, fluidité, consommation de données |
+| Les commentaires doivent-ils être plats ? | non : `parentId` + suppression en cascade des réponses (0.8.0) |
+| Le créateur peut-il modérer chez lui ? | oui : suppression de commentaire, désactivation, signalement (0.8.0) |
+| Le transcodage est-il faisable sans service payant ? | oui : `scripts/pulse-transcode.sh` produit 4 rendus HLS + miniature, 16 cas de test verts |
 
 Ces réponses sont déjà intégrées au plan ci-dessus ; elles ne seront pas rediscutées.

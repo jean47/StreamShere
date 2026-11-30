@@ -18,6 +18,14 @@ class PulseStore(context: Context) {
 
     fun videos(): List<PulseVideo> = decode(prefs.getString(KEY_VIDEOS, null))
 
+    fun reports(): List<PulseReport> = decodeReports(prefs.getString(KEY_REPORTS, null))
+
+    fun muted(): Boolean = prefs.getBoolean(KEY_MUTED, false)
+
+    fun setMuted(value: Boolean) {
+        prefs.edit().putBoolean(KEY_MUTED, value).apply()
+    }
+
     fun followedAuthors(): Set<String> =
         prefs.getStringSet(KEY_FOLLOWING, emptySet()).orEmpty()
 
@@ -53,6 +61,14 @@ class PulseStore(context: Context) {
         save(all.filterNot { it.id == id })
     }
 
+    fun edit(id: String, caption: String, hashtags: List<String>) = update(id) {
+        it.copy(caption = caption.trim(), hashtags = hashtags)
+    }
+
+    fun setCommentsEnabled(id: String, enabled: Boolean) = update(id) {
+        it.copy(commentsEnabled = enabled)
+    }
+
     fun toggleLike(id: String) = update(id) { video ->
         if (video.liked) video.copy(liked = false, likes = (video.likes - 1).coerceAtLeast(0))
         else video.copy(liked = true, likes = video.likes + 1)
@@ -60,7 +76,13 @@ class PulseStore(context: Context) {
 
     fun toggleFavorite(id: String) = update(id) { it.copy(favorite = !it.favorite) }
 
-    fun addComment(id: String, author: String, text: String, now: Long = System.currentTimeMillis()) {
+    fun addComment(
+        id: String,
+        author: String,
+        text: String,
+        parentId: String? = null,
+        now: Long = System.currentTimeMillis()
+    ) {
         val clean = text.trim()
         if (clean.isEmpty()) return
         update(id) { video ->
@@ -69,10 +91,26 @@ class PulseStore(context: Context) {
                     id = UUID.randomUUID().toString(),
                     author = author,
                     text = clean,
-                    createdAt = now
+                    createdAt = now,
+                    parentId = parentId
                 )
             )
         }
+    }
+
+    /** Supprime un commentaire et ses réponses : une réponse orpheline n'a pas de sens. */
+    fun deleteComment(videoId: String, commentId: String) = update(videoId) { video ->
+        video.copy(comments = video.comments.filterNot { it.id == commentId || it.parentId == commentId })
+    }
+
+    fun report(
+        targetType: String,
+        targetId: String,
+        reason: String,
+        now: Long = System.currentTimeMillis()
+    ) {
+        val reports = reports() + PulseReport(targetType, targetId, reason, now)
+        prefs.edit().putString(KEY_REPORTS, encodeReports(reports)).apply()
     }
 
     fun incrementView(id: String) = update(id) { it.copy(views = it.views + 1) }
@@ -115,13 +153,13 @@ class PulseStore(context: Context) {
         list.forEach { video ->
             val comments = JSONArray()
             video.comments.forEach { comment ->
-                comments.put(
-                    JSONObject()
-                        .put("id", comment.id)
-                        .put("author", comment.author)
-                        .put("text", comment.text)
-                        .put("createdAt", comment.createdAt)
-                )
+                val json = JSONObject()
+                    .put("id", comment.id)
+                    .put("author", comment.author)
+                    .put("text", comment.text)
+                    .put("createdAt", comment.createdAt)
+                comment.parentId?.let { json.put("parentId", it) }
+                comments.put(json)
             }
             array.put(
                 JSONObject()
@@ -135,6 +173,7 @@ class PulseStore(context: Context) {
                     .put("liked", video.liked)
                     .put("favorite", video.favorite)
                     .put("views", video.views)
+                    .put("commentsEnabled", video.commentsEnabled)
                     .put("comments", comments)
             )
         }
@@ -155,7 +194,8 @@ class PulseStore(context: Context) {
                             id = comment.optString("id"),
                             author = comment.optString("author"),
                             text = comment.optString("text"),
-                            createdAt = comment.optLong("createdAt")
+                            createdAt = comment.optLong("createdAt"),
+                            parentId = comment.optString("parentId").takeIf { it.isNotBlank() }
                         )
                     }
                 }
@@ -170,8 +210,40 @@ class PulseStore(context: Context) {
                     liked = json.optBoolean("liked"),
                     favorite = json.optBoolean("favorite"),
                     views = json.optInt("views"),
+                    commentsEnabled = json.optBoolean("commentsEnabled", true),
                     comments = comments
                 )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun encodeReports(list: List<PulseReport>): String {
+        val array = JSONArray()
+        list.forEach { report ->
+            array.put(
+                JSONObject()
+                    .put("targetType", report.targetType)
+                    .put("targetId", report.targetId)
+                    .put("reason", report.reason)
+                    .put("createdAt", report.createdAt)
+            )
+        }
+        return array.toString()
+    }
+
+    private fun decodeReports(raw: String?): List<PulseReport> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val array = JSONArray(raw)
+            (0 until array.length()).mapNotNull { index ->
+                array.optJSONObject(index)?.let { json ->
+                    PulseReport(
+                        targetType = json.optString("targetType"),
+                        targetId = json.optString("targetId"),
+                        reason = json.optString("reason"),
+                        createdAt = json.optLong("createdAt")
+                    )
+                }
             }
         }.getOrDefault(emptyList())
     }
@@ -179,5 +251,7 @@ class PulseStore(context: Context) {
     private companion object {
         const val KEY_VIDEOS = "videos"
         const val KEY_FOLLOWING = "following"
+        const val KEY_REPORTS = "reports"
+        const val KEY_MUTED = "muted"
     }
 }

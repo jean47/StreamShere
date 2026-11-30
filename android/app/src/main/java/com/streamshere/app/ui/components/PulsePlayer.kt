@@ -27,6 +27,7 @@ import java.io.File
 fun PulsePlayer(
     path: String,
     active: Boolean,
+    muted: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -52,6 +53,10 @@ fun PulsePlayer(
             player.pause()
             player.seekTo(0)
         }
+    }
+
+    LaunchedEffect(muted) {
+        player.volume = if (muted) 0f else 1f
     }
 
     DisposableEffect(lifecycleOwner) {

@@ -147,7 +147,7 @@ Le test `ScreenshotTest` régénère les captures dans `android/app/build/screen
 
 ## PULSE
 
-Module de vidéos courtes. Prototype local depuis la 0.7.0 : flux vertical, import depuis la galerie, likes, commentaires, favoris, quatre flux. Plan technique complet (architecture serveur, pipeline vidéo, modèle de données, API, coûts, risques) dans `docs/pulse/plan-technique.md`.
+Module de vidéos courtes. Prototype local depuis la 0.7.0 : flux vertical, import depuis la galerie, likes, commentaires (avec réponses), favoris, signalements, quatre flux. Plan technique complet dans `docs/pulse/plan-technique.md`, contrat d'API dans `docs/pulse/openapi.yaml`, pipeline de transcodage testé dans `scripts/pulse-transcode.sh`.
 
 ## Play Store
 

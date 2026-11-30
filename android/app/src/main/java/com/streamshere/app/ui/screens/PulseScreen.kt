@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,29 +24,40 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -60,11 +70,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.streamshere.app.data.PulseComment
 import com.streamshere.app.data.PulseFeed
 import com.streamshere.app.data.PulseFlow
 import com.streamshere.app.data.PulseStore
@@ -86,6 +98,16 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private val reportReasons = listOf(
+    "Spam ou contenu trompeur",
+    "Harcèlement",
+    "Violence ou danger",
+    "Contenu sexuel",
+    "Discours haineux",
+    "Atteinte au droit d'auteur",
+    "Autre"
+)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PulseScreen(
@@ -102,6 +124,10 @@ fun PulseScreen(
     var importing by remember { mutableStateOf(false) }
     var pendingImport by remember { mutableStateOf<String?>(null) }
     var commentsFor by remember { mutableStateOf<PulseVideo?>(null) }
+    var editTarget by remember { mutableStateOf<PulseVideo?>(null) }
+    var deleteTarget by remember { mutableStateOf<PulseVideo?>(null) }
+    var reportTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var muted by remember { mutableStateOf(store.muted()) }
 
     val feed = remember(videos, flow, followed) {
         PulseFeed.forFlow(flow, videos, followed, System.currentTimeMillis())
@@ -116,6 +142,11 @@ fun PulseScreen(
         feed.getOrNull(pagerState.currentPage)?.let { store.incrementView(it.id) }
     }
 
+    fun reload() {
+        videos = store.videos()
+        followed = store.followedAuthors()
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         importing = true
@@ -126,9 +157,8 @@ fun PulseScreen(
         }
     }
 
-    fun reload() {
-        videos = store.videos()
-        followed = store.followedAuthors()
+    fun launchPicker() {
+        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly))
     }
 
     Box(
@@ -137,14 +167,7 @@ fun PulseScreen(
             .background(Color.Black)
     ) {
         if (feed.isEmpty()) {
-            PulseEmptyState(
-                importing = importing,
-                onImport = {
-                    picker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
-                    )
-                }
-            )
+            PulseEmptyState(importing = importing, onImport = { launchPicker() })
         } else {
             VerticalPager(
                 state = pagerState,
@@ -152,10 +175,13 @@ fun PulseScreen(
                 beyondViewportPageCount = 1
             ) { page ->
                 val video = feed[page]
+                val mine = video.author == state.handle
                 PulsePage(
                     video = video,
                     active = pagerState.currentPage == page,
+                    muted = muted,
                     followed = video.author in followed,
+                    mine = mine,
                     onLike = {
                         store.toggleLike(video.id)
                         reload()
@@ -168,6 +194,17 @@ fun PulseScreen(
                     onShare = { shareVideo(context, video) },
                     onFollow = {
                         store.toggleFollow(video.author)
+                        reload()
+                    },
+                    onToggleMute = {
+                        muted = !muted
+                        store.setMuted(muted)
+                    },
+                    onEdit = { editTarget = video },
+                    onDelete = { deleteTarget = video },
+                    onReport = { reportTarget = "video" to video.id },
+                    onToggleComments = {
+                        store.setCommentsEnabled(video.id, !video.commentsEnabled)
                         reload()
                     }
                 )
@@ -183,11 +220,7 @@ fun PulseScreen(
 
         if (feed.isNotEmpty() && pendingImport == null) {
             IconButton(
-                onClick = {
-                    picker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
-                    )
-                },
+                onClick = { launchPicker() },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .statusBarsPadding()
@@ -228,14 +261,68 @@ fun PulseScreen(
             )
         }
 
-        commentsFor?.let { video ->
-            val current = videos.firstOrNull { it.id == video.id } ?: video
+        commentsFor?.let { selected ->
+            val current = videos.firstOrNull { it.id == selected.id } ?: selected
             PulseCommentsSheet(
                 video = current,
+                currentUser = state.handle,
                 onDismiss = { commentsFor = null },
-                onSend = { text ->
-                    store.addComment(current.id, state.handle, text)
+                onSend = { text, parentId ->
+                    store.addComment(current.id, state.handle, text, parentId)
                     reload()
+                },
+                onDeleteComment = { commentId ->
+                    store.deleteComment(current.id, commentId)
+                    reload()
+                },
+                onReportComment = { comment -> reportTarget = "comment" to comment.id }
+            )
+        }
+
+        editTarget?.let { video ->
+            PulseEditDialog(
+                video = video,
+                onDismiss = { editTarget = null },
+                onSave = { caption, tags ->
+                    store.edit(video.id, caption, tags)
+                    editTarget = null
+                    reload()
+                }
+            )
+        }
+
+        deleteTarget?.let { video ->
+            AlertDialog(
+                onDismissRequest = { deleteTarget = null },
+                containerColor = SurfaceDark,
+                title = { Text("Supprimer cette vidéo ?", color = TextPrimary) },
+                text = {
+                    Text(
+                        "Le fichier sera effacé de cet appareil. Cette action est définitive.",
+                        color = TextMuted,
+                        fontSize = 13.sp
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        store.delete(video.id)
+                        deleteTarget = null
+                        reload()
+                    }) { Text("Supprimer", color = LiveRed) }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deleteTarget = null }) { Text("Annuler", color = TextMuted) }
+                }
+            )
+        }
+
+        reportTarget?.let { (type, id) ->
+            PulseReportDialog(
+                targetType = type,
+                onDismiss = { reportTarget = null },
+                onConfirm = { reason ->
+                    store.report(type, id, reason)
+                    reportTarget = null
                 }
             )
         }
@@ -302,23 +389,35 @@ private fun PulseHeader(
 private fun PulsePage(
     video: PulseVideo,
     active: Boolean,
+    muted: Boolean,
     followed: Boolean,
+    mine: Boolean,
     onLike: () -> Unit,
     onFavorite: () -> Unit,
     onComments: () -> Unit,
     onShare: () -> Unit,
-    onFollow: () -> Unit
+    onFollow: () -> Unit,
+    onToggleMute: () -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onReport: () -> Unit,
+    onToggleComments: () -> Unit
 ) {
     var paused by remember(video.id) { mutableStateOf(false) }
+    var menuOpen by remember(video.id) { mutableStateOf(false) }
 
     LaunchedEffect(active) {
-        if (!active) paused = false
+        if (!active) {
+            paused = false
+            menuOpen = false
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
         PulsePlayer(
             path = video.path,
             active = active && !paused,
+            muted = muted,
             modifier = Modifier
                 .fillMaxSize()
                 .clickable { paused = !paused }
@@ -369,6 +468,12 @@ private fun PulsePage(
                 description = "Partager",
                 onClick = onShare
             )
+            PulseAction(
+                icon = if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                label = if (muted) "Muet" else "Son",
+                description = if (muted) "Activer le son" else "Couper le son",
+                onClick = onToggleMute
+            )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(
                     Icons.Filled.Visibility,
@@ -414,6 +519,65 @@ private fun PulsePage(
                         .clickable { onFollow() }
                         .padding(vertical = 2.dp, horizontal = 4.dp)
                 )
+                Spacer(Modifier.weight(1f))
+                Box {
+                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(30.dp)) {
+                        Icon(
+                            Icons.Filled.MoreVert,
+                            contentDescription = "Plus d'options",
+                            tint = Color.White
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = menuOpen,
+                        onDismissRequest = { menuOpen = false },
+                        containerColor = SurfaceElevated
+                    ) {
+                        if (mine) {
+                            DropdownMenuItem(
+                                text = { Text("Modifier la description", fontSize = 13.sp) },
+                                leadingIcon = { Icon(Icons.Filled.Edit, null, tint = TextMuted) },
+                                onClick = {
+                                    menuOpen = false
+                                    onEdit()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        if (video.commentsEnabled) "Désactiver les commentaires"
+                                        else "Activer les commentaires",
+                                        fontSize = 13.sp
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(Icons.Filled.ChatBubbleOutline, null, tint = TextMuted)
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    onToggleComments()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Supprimer", fontSize = 13.sp) },
+                                leadingIcon = { Icon(Icons.Filled.Delete, null, tint = LiveRed) },
+                                onClick = {
+                                    menuOpen = false
+                                    onDelete()
+                                }
+                            )
+                        } else {
+                            DropdownMenuItem(
+                                text = { Text("Signaler", fontSize = 13.sp) },
+                                leadingIcon = { Icon(Icons.Filled.Flag, null, tint = TextMuted) },
+                                onClick = {
+                                    menuOpen = false
+                                    onReport()
+                                }
+                            )
+                        }
+                    }
+                }
             }
             if (video.caption.isNotBlank()) {
                 Text(video.caption, color = TextPrimary, fontSize = 13.sp)
@@ -427,7 +591,7 @@ private fun PulsePage(
 
 @Composable
 private fun PulseAction(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     description: String,
     tint: Color = Color.White,
@@ -505,10 +669,17 @@ private fun PulseEmptyState(importing: Boolean, onImport: () -> Unit) {
 @Composable
 private fun PulseCommentsSheet(
     video: PulseVideo,
+    currentUser: String,
     onDismiss: () -> Unit,
-    onSend: (String) -> Unit
+    onSend: (text: String, parentId: String?) -> Unit,
+    onDeleteComment: (commentId: String) -> Unit,
+    onReportComment: (PulseComment) -> Unit
 ) {
     var draft by remember { mutableStateOf("") }
+    var replyTo by remember { mutableStateOf<PulseComment?>(null) }
+    val isOwner = video.author == currentUser
+    val canComment = video.commentsEnabled || isOwner
+    val roots = video.comments.filter { it.parentId == null }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -522,68 +693,271 @@ private fun PulseCommentsSheet(
                 .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                "${video.comments.size} commentaire${if (video.comments.size > 1) "s" else ""}",
-                color = TextPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-            if (video.comments.isEmpty()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "Aucun commentaire. Sois le premier.",
-                    color = TextMuted,
-                    fontSize = 12.sp
+                    "${video.comments.size} commentaire${if (video.comments.size > 1) "s" else ""}",
+                    color = TextPrimary,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
                 )
+                if (!video.commentsEnabled) {
+                    Text("Désactivés", color = LiveRed, fontSize = 11.sp)
+                }
+            }
+
+            if (roots.isEmpty()) {
+                Text("Aucun commentaire. Sois le premier.", color = TextMuted, fontSize = 12.sp)
             } else {
                 LazyColumn(modifier = Modifier.height(240.dp)) {
-                    items(video.comments) { comment ->
-                        Column(Modifier.padding(vertical = 6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    comment.author,
-                                    color = VioletBright,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    SimpleDateFormat("dd/MM HH:mm", Locale.FRANCE)
-                                        .format(Date(comment.createdAt)),
-                                    color = TextMuted,
-                                    fontSize = 10.sp
-                                )
-                            }
-                            Text(comment.text, color = TextPrimary, fontSize = 13.sp)
+                    items(roots) { root ->
+                        CommentRow(
+                            comment = root,
+                            currentUser = currentUser,
+                            videoAuthor = video.author,
+                            canReply = canComment,
+                            onReply = { replyTo = root },
+                            onDelete = { onDeleteComment(root.id) },
+                            onReport = { onReportComment(root) }
+                        )
+                        video.comments.filter { it.parentId == root.id }.forEach { reply ->
+                            CommentRow(
+                                comment = reply,
+                                currentUser = currentUser,
+                                videoAuthor = video.author,
+                                canReply = canComment,
+                                indented = true,
+                                onReply = { replyTo = root },
+                                onDelete = { onDeleteComment(reply.id) },
+                                onReport = { onReportComment(reply) }
+                            )
                         }
                     }
                 }
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = { Text("Ajouter un commentaire", fontSize = 12.sp) },
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = SurfaceElevated,
-                        unfocusedContainerColor = SurfaceElevated
-                    ),
-                    shape = RoundedCornerShape(12.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                IconButton(
-                    onClick = {
-                        onSend(draft)
-                        draft = ""
-                    },
-                    enabled = draft.isNotBlank()
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Envoyer", tint = NeonViolet)
+
+            if (canComment) {
+                replyTo?.let { target ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Réponse à ${target.author}",
+                            color = CyanAccent,
+                            fontSize = 11.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(onClick = { replyTo = null }) {
+                            Text("Annuler", color = TextMuted, fontSize = 11.sp)
+                        }
+                    }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        modifier = Modifier.weight(1f),
+                        placeholder = {
+                            Text(
+                                if (replyTo == null) "Ajouter un commentaire" else "Ta réponse",
+                                fontSize = 12.sp
+                            )
+                        },
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = SurfaceElevated,
+                            unfocusedContainerColor = SurfaceElevated
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    IconButton(
+                        onClick = {
+                            onSend(draft, replyTo?.id)
+                            draft = ""
+                            replyTo = null
+                        },
+                        enabled = draft.isNotBlank()
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Envoyer", tint = NeonViolet)
+                    }
+                }
+            } else {
+                Text(
+                    "Le créateur a désactivé les commentaires.",
+                    color = TextMuted,
+                    fontSize = 12.sp
+                )
             }
             Spacer(Modifier.height(12.dp))
         }
     }
+}
+
+@Composable
+private fun CommentRow(
+    comment: PulseComment,
+    currentUser: String,
+    videoAuthor: String,
+    canReply: Boolean,
+    indented: Boolean = false,
+    onReply: () -> Unit,
+    onDelete: () -> Unit,
+    onReport: () -> Unit
+) {
+    val canDelete = comment.author == currentUser || videoAuthor == currentUser
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = if (indented) 20.dp else 0.dp, top = 6.dp, bottom = 2.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                comment.author,
+                color = VioletBright,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                SimpleDateFormat("dd/MM HH:mm", Locale.FRANCE).format(Date(comment.createdAt)),
+                color = TextMuted,
+                fontSize = 10.sp
+            )
+        }
+        Text(comment.text, color = TextPrimary, fontSize = 13.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (canReply) {
+                Text(
+                    "Répondre",
+                    color = CyanAccent,
+                    fontSize = 11.sp,
+                    modifier = Modifier
+                        .clickable { onReply() }
+                        .padding(vertical = 4.dp, horizontal = 2.dp)
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            if (canDelete) {
+                Text(
+                    "Supprimer",
+                    color = LiveRed,
+                    fontSize = 11.sp,
+                    modifier = Modifier
+                        .clickable { onDelete() }
+                        .padding(vertical = 4.dp, horizontal = 2.dp)
+                )
+            } else {
+                Text(
+                    "Signaler",
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                    modifier = Modifier
+                        .clickable { onReport() }
+                        .padding(vertical = 4.dp, horizontal = 2.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PulseEditDialog(
+    video: PulseVideo,
+    onDismiss: () -> Unit,
+    onSave: (caption: String, tags: List<String>) -> Unit
+) {
+    var caption by remember { mutableStateOf(video.caption) }
+    var tags by remember { mutableStateOf(video.hashtags.joinToString(" ")) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceDark,
+        title = { Text("Modifier la vidéo", color = TextPrimary) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = caption,
+                    onValueChange = { caption = it },
+                    label = { Text("Description", fontSize = 12.sp) },
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = SurfaceElevated,
+                        unfocusedContainerColor = SurfaceElevated
+                    )
+                )
+                OutlinedTextField(
+                    value = tags,
+                    onValueChange = { tags = it },
+                    label = { Text("Hashtags", fontSize = 12.sp) },
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = SurfaceElevated,
+                        unfocusedContainerColor = SurfaceElevated
+                    )
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(caption, parseHashtags(tags)) }) {
+                Text("Enregistrer", color = CyanAccent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Annuler", color = TextMuted) }
+        }
+    )
+}
+
+@Composable
+private fun PulseReportDialog(
+    targetType: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    var selected by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SurfaceDark,
+        title = {
+            Text(
+                if (targetType == "comment") "Signaler ce commentaire" else "Signaler cette vidéo",
+                color = TextPrimary
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "Choisis un motif. Le signalement est enregistré sur cet appareil.",
+                    color = TextMuted,
+                    fontSize = 11.sp
+                )
+                Spacer(Modifier.height(6.dp))
+                reportReasons.forEach { reason ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { selected = reason }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (selected == reason) "◉" else "○",
+                            color = if (selected == reason) CyanAccent else TextMuted,
+                            fontSize = 13.sp
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(reason, color = TextPrimary, fontSize = 12.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { selected?.let { onConfirm(it) } },
+                enabled = selected != null
+            ) { Text("Envoyer", color = CyanAccent) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Annuler", color = TextMuted) }
+        }
+    )
 }
 
 @Composable
