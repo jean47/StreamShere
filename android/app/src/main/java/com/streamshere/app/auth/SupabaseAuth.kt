@@ -56,7 +56,10 @@ object SupabaseTokens {
  * Client GoTrue (authentification Supabase) en HTTP direct, sans dépendance ajoutée.
  * Quatre appels suffisent : inscription, connexion, rafraîchissement, déconnexion.
  */
-class SupabaseAuth(context: Context) {
+class SupabaseAuth(
+    context: Context,
+    private val tokens: SecureTokenStore = SecureTokenStore(context)
+) {
 
     sealed class SignUpResult {
         data class Signed(val session: SupabaseSession) : SignUpResult()
@@ -66,9 +69,13 @@ class SupabaseAuth(context: Context) {
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("streamshere_supabase", Context.MODE_PRIVATE)
-    // Jetons chiffrés par le Keystore ; les autres champs (adresse, nom, échéance) ne sont
-    // pas des secrets et restent lisibles pour le diagnostic.
-    private val tokens = SecureTokenStore(context)
+
+    /** Session gardée en mémoire quand le chiffrement est indisponible : jamais écrite en clair. */
+    private var memorySession: SupabaseSession? = null
+
+    /** Vrai quand les jetons n'ont pas pu être persistés : l'interface peut le signaler. */
+    var storageDegraded: Boolean = false
+        private set
 
     fun signUp(email: String, password: String, name: String): SignUpResult {
         val body = JSONObject()
@@ -123,7 +130,9 @@ class SupabaseAuth(context: Context) {
         if (token != null) post("/logout", JSONObject(), bearer = token)
     }
 
-    private fun stored(): SupabaseSession? {
+    private fun stored(): SupabaseSession? = memorySession ?: persisted()
+
+    private fun persisted(): SupabaseSession? {
         val access = tokens.get("access_token") ?: return null
         return SupabaseSession(
             accessToken = access,
@@ -136,8 +145,11 @@ class SupabaseAuth(context: Context) {
     }
 
     private fun store(session: SupabaseSession) {
-        tokens.put("access_token", session.accessToken)
-        tokens.put("refresh_token", session.refreshToken)
+        memorySession = session
+        val written = tokens.putAll(
+            mapOf("access_token" to session.accessToken, "refresh_token" to session.refreshToken)
+        )
+        storageDegraded = written.isFailure
         prefs.edit()
             .putString("user_id", session.userId)
             .putString("email", session.email)
@@ -147,6 +159,7 @@ class SupabaseAuth(context: Context) {
     }
 
     private fun clear() {
+        memorySession = null
         tokens.clear()
         prefs.edit().clear().apply()
     }
