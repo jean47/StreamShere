@@ -219,10 +219,10 @@ class UpdateService(
 
     companion object {
         const val MANIFEST_URL =
-            "https://raw.githubusercontent.com/jean47/StreamShere/main/android/updates/latest.json"
+            "https://raw.githubusercontent.com/jean47/StreamShere/android-app-v2/android/updates/latest.json"
 
         const val MANIFEST_API_URL =
-            "https://api.github.com/repos/jean47/StreamShere/contents/android/updates/latest.json?ref=main"
+            "https://api.github.com/repos/jean47/StreamShere/contents/android/updates/latest.json?ref=android-app-v2"
 
         private const val MAX_REDIRECTS = 3
         private const val MAX_APK_BYTES = 200L * 1024 * 1024
