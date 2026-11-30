@@ -26,8 +26,15 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 ## Contraintes à ne pas casser
 
 - **Jamais `REQUEST_INSTALL_PACKAGES`** : c'est ce qui faisait classer l'application comme « dangereuse » par Play Protect. La mise à jour passe par le navigateur (`UpdateService.openDownloadPage`). `PermissionsTest` et le workflow échouent si la permission revient.
-- Permission attendue : `INTERNET` seule.
+- Permissions attendues : `INTERNET` et `ACCESS_NETWORK_STATE` (ajoutée par ExoPlayer/Media3 pour PULSE). Rien d’autre.
 - `docs/play/` est la source de vérité de la fiche Play Store ; la politique de confidentialité existe en Markdown et en HTML.
+
+## PULSE (prototype local, 0.7.0)
+
+- `data/PulseModels.kt` (vidéo, commentaire, flux), `data/PulseFeed.kt` (classement pur, plafond 2 vidéos par créateur), `data/PulseStore.kt` (SharedPreferences + copie des fichiers dans `filesDir/pulse`).
+- `ui/screens/PulseScreen.kt` : `VerticalPager`, en-tête PULSE, rail d’actions, feuille de commentaires, surcouche de publication. `ui/components/PulsePlayer.kt` : ExoPlayer, une seule instance active.
+- Aucun réseau : les vidéos importées sont copiées dans le stockage privé (l’URI de la galerie n’est pas stable).
+- Le prototype ne fait pas d’upload : le vrai pipeline (transcodage, HLS, CDN) est décrit dans `docs/pulse/plan-technique.md`.
 
 ## Contenus dupliqués à garder alignés
 

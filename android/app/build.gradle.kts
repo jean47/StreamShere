@@ -42,8 +42,8 @@ android {
         applicationId = "com.streamshere.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.6.3"
+        versionCode = 11
+        versionName = "0.7.0"
     }
 
     signingConfigs {
@@ -99,6 +99,9 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.8.4")
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")

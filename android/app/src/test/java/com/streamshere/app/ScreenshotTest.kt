@@ -32,6 +32,7 @@ import com.streamshere.app.ui.screens.MySubscriptionsScreen
 import com.streamshere.app.ui.screens.OffersScreen
 import com.streamshere.app.ui.screens.HelpScreen
 import com.streamshere.app.ui.screens.PrivacyScreen
+import com.streamshere.app.ui.screens.PulseScreen
 import com.streamshere.app.ui.screens.SettingsScreen
 import com.streamshere.app.ui.screens.VerifyScreen
 import com.streamshere.app.ui.theme.StreamShereTheme
@@ -187,4 +188,7 @@ class ScreenshotTest {
 
     @Test
     fun help() = capture("17-aide") { HelpScreen(onBack = {}) }
+
+    @Test
+    fun pulse() = capture("18-pulse") { PulseScreen(StreamShereState(), onBack = {}) }
 }

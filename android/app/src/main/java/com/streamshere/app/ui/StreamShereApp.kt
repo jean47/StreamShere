@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LiveTv
@@ -56,6 +57,7 @@ import com.streamshere.app.ui.screens.OnboardingScreen
 import com.streamshere.app.ui.screens.ProfileScreen
 import com.streamshere.app.ui.screens.RegisterScreen
 import com.streamshere.app.ui.screens.HelpScreen
+import com.streamshere.app.ui.screens.PulseScreen
 import com.streamshere.app.ui.screens.PrivacyScreen
 import com.streamshere.app.ui.screens.SettingsScreen
 import com.streamshere.app.ui.screens.BundleAdminScreen
@@ -313,6 +315,9 @@ fun StreamShereApp() {
                     }
                 )
             }
+            composable("pulse") {
+                PulseScreen(state = state, onBack = { navController.popBackStack() })
+            }
             composable("privacy") {
                 PrivacyScreen(onBack = { navController.popBackStack() })
             }
@@ -357,7 +362,8 @@ private fun StreamShereBottomBar(
         Tab("explore", "Explorer", Icons.Filled.Explore),
         Tab("live", "Live", Icons.Filled.LiveTv),
         Tab("messages", "Messages", Icons.Filled.ChatBubble),
-        Tab("communities", "Groupes", Icons.Filled.Groups)
+        Tab("communities", "Groupes", Icons.Filled.Groups),
+        Tab("pulse", "PULSE", Icons.Filled.Bolt)
     )
 
     NavigationBar(containerColor = SurfaceDark, tonalElevation = 0.dp) {

@@ -1,6 +1,6 @@
 {
-  "version": "0.6.3",
-  "versionCode": 10,
-  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.6.3/StreamShere-0.6.3.apk",
-  "notes": "Politique de confidentialité et page d'aide complètes, accessibles depuis les réglages."
+  "version": "0.7.0",
+  "versionCode": 11,
+  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.7.0/StreamShere-0.7.0.apk",
+  "notes": "PULSE (prototype local) : flux vertical plein écran, import de vidéos, likes, commentaires, favoris, abonnements."
 }
