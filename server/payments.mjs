@@ -73,12 +73,30 @@ async function readBody(req) {
 export function createPaymentsServer({
   webhookSecret,
   provider = null,
+  store = null,
   now = () => Date.now(),
   devMode = true
 } = {}) {
   const sessions = new Map()
   const subscriptions = new Map()
   const handledEvents = new Set()
+
+  if (store) {
+    const saved = store.load()
+    saved.sessions.forEach((session) => sessions.set(session.id, session))
+    saved.subscriptions.forEach((subscription) => subscriptions.set(subscription.userId, subscription))
+    saved.handledEvents.forEach((id) => handledEvents.add(id))
+  }
+
+  /** Écrit l'état complet. Appelé après chaque changement, pas à chaque lecture. */
+  function persist() {
+    if (!store) return
+    store.save({
+      sessions: [...sessions.values()],
+      subscriptions: [...subscriptions.values()],
+      handledEvents: [...handledEvents]
+    })
+  }
 
   function authenticate(req) {
     const header = req.headers.authorization ?? ''
@@ -125,6 +143,7 @@ export function createPaymentsServer({
       expiresAt: now() + SESSION_TTL
     }
     sessions.set(session.id, session)
+    persist()
 
     let checkoutUrl
     try {
@@ -180,6 +199,7 @@ export function createPaymentsServer({
       customerId: data.customerId ?? null,
       subscriptionId: data.subscriptionId ?? null
     })
+    persist()
     return send(res, 200, { ok: true, activated: true })
   }
 
@@ -191,6 +211,7 @@ export function createPaymentsServer({
     subscription.status = 'active'
     subscription.renewsAt = data.renewsAt
       ?? now() + (subscription.period === 'yearly' ? 365 * DAY : 30 * DAY)
+    persist()
     return send(res, 200, { ok: true, renewed: true })
   }
 
@@ -201,6 +222,7 @@ export function createPaymentsServer({
 
     subscription.status = 'cancelled'
     if (data.renewsAt) subscription.renewsAt = data.renewsAt
+    persist()
     return send(res, 200, { ok: true, cancelled: true })
   }
 
@@ -223,6 +245,7 @@ export function createPaymentsServer({
     if (!event?.id) return fail(res, 400, 'bad_request', 'Évènement sans identifiant.')
     if (handledEvents.has(event.id)) return send(res, 200, { ok: true, duplicate: true })
     handledEvents.add(event.id)
+    persist()
 
     switch (event.type) {
       case 'checkout.completed':

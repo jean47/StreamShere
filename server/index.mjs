@@ -1,5 +1,6 @@
 import { createPaymentsServer } from './payments.mjs'
 import { createStripeProvider } from './stripe-provider.mjs'
+import { createJsonStore } from './storage.mjs'
 
 const port = Number(process.env.PORT ?? 8787)
 const devMode = process.env.DEV_MODE === '1'
@@ -52,9 +53,13 @@ const provider = stripeKey
     })
   : null
 
+const dataFile = process.env.DATA_FILE ?? new URL('./payments.json', import.meta.url).pathname
+const store = createJsonStore({ path: dataFile })
+
 const { server } = createPaymentsServer({
   webhookSecret: devWebhookSecret ?? stripeWebhookSecret,
   provider,
+  store,
   devMode: true
 })
 
@@ -66,5 +71,6 @@ server.listen(port, () => {
           `${Object.keys(priceIdsFromEnv()).length === 0 ? 'repli sur price_data (TVA non gérée par Stripe)' : 'TTC via Stripe Tax'}`
       : 'Prestataire : aucun — les URL de paiement pointent vers checkout.invalid'
   )
+  console.log(`État persisté dans ${dataFile}`)
   console.log('Routes : GET /v1/shop/plans · POST /v1/shop/session · POST /v1/webhooks/payments · GET /v1/subscriptions/me')
 })

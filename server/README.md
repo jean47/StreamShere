@@ -166,7 +166,7 @@ Il reste trois choses, dans cet ordre :
 
 1. **La vérification des jetons.** `authenticate()` accepte n'importe quel jeton en `DEV_MODE=1`. En production, valide la signature du jeton auprès du service d'authentification de l'application et extrais l'identifiant utilisateur. Tant que ce n'est pas fait, `DEV_MODE=0` fait échouer le démarrage — exprès.
 2. **Le guichet de paiement.** Déjà fait pour Stripe : voir la section ci-dessus. `index.mjs` branche l'adaptateur dès que `STRIPE_SECRET_KEY` est présent.
-3. **La persistance.** Les sessions et abonnements vivent en mémoire : au redémarrage, tout est perdu. Remplace les trois `Map` par une base (SQLite suffit) avant de facturer quelqu'un.
+3. **La persistance.** Faite : `storage.mjs` écrit l'état dans un fichier JSON après chaque changement (fichier temporaire puis renommage atomique, permissions 600, liste d'évènements bornée à 500). Un fichier corrompu est déplacé, jamais écrasé. Le jour où il faudra plusieurs instances ou des requêtes, `createJsonStore` se remplace par SQLite — même interface `load`/`save`.
 
 Manquent aussi, et ce n'est pas du code : les mentions légales, les CGV, la TVA, et le droit de rétractation. En France, encaisser sans ces éléments n'est pas un raccourci, c'est une infraction.
 

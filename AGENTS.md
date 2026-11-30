@@ -52,6 +52,13 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - Prix affichés « TTC » partout (exigence française) ; test dédié.
 - `LegalAndReadinessTest` inclut un garde-fou qui échoue si un motif de clé (`sk_live_`, `whsec_`, `BEGIN PRIVATE KEY`…) apparaît dans `src/main/java`.
 
+## Persistance du serveur (`server/storage.mjs`)
+
+- `createJsonStore({ path })` : fichier JSON, écriture temporaire puis `renameSync` (atomique), permissions 600, évènements traités bornés à 500. Fichier corrompu déplacé en `.corrompu-<ts>`, jamais écrasé.
+- `payments.mjs` accepte `store` ; `persist()` est appelé après chaque mutation (création de session, activation, renouvellement, résiliation, évènement traité). L'idempotence survit donc au redémarrage.
+- `payments.json` est ignoré par git. Sauvegarde = copie du fichier (voir `DEPLOIEMENT-OVH.md`).
+- Migration SQLite : même interface `load`/`save`, rien d'autre à toucher.
+
 ## Stripe (`server/stripe-provider.mjs`)
 
 - Adaptateur sans SDK : `encodeForm` (clés imbriquées), `createStripeProvider` (Checkout en `mode=subscription`, `Idempotency-Key` sur l'id de session), `verifyStripeSignature` (HMAC `t=…,v1=…` sur `<t>.<corps>`, tolérance 5 min, plusieurs `v1` acceptés), `translateStripeEvent`.

@@ -193,15 +193,15 @@ Si `checkout.invalid` apparaît, c'est normal : aucun prestataire n'est branché
 
 ## 8. Sauvegardes
 
-L'état vit en mémoire : il n'y a rien à sauvegarder pour l'instant. Dès que la base SQLite arrive, une copie quotidienne suffit :
+L'état vit dans `server/payments.json` (permissions 600, écriture atomique). Une copie quotidienne suffit :
 
 ```bash
 sudo tee /etc/cron.daily/streamshere-backup > /dev/null <<'CRON'
 #!/bin/sh
 set -e
 mkdir -p /var/backups/streamshere
-sqlite3 /home/streamshere/StreamShere/server/payments.db ".backup /var/backups/streamshere/payments-$(date +%F).db"
-find /var/backups/streamshere -name '*.db' -mtime +14 -delete
+cp /home/streamshere/StreamShere/server/payments.json /var/backups/streamshere/payments-$(date +%F).json
+find /var/backups/streamshere -name '*.json' -mtime +14 -delete
 CRON
 sudo chmod +x /etc/cron.daily/streamshere-backup
 ```
