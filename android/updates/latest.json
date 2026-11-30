@@ -1,6 +1,6 @@
 {
-  "version": "0.6.1",
-  "versionCode": 8,
-  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.6.1/StreamShere-0.6.1.apk",
-  "notes": "L'application ne demande plus la permission d'installer des APK : la mise à jour passe par le navigateur. C'est ce qui déclenchait le blocage « Appli dangereuse » de Play Protect."
+  "version": "0.6.2",
+  "versionCode": 9,
+  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.6.2/StreamShere-0.6.2.apk",
+  "notes": "Corrections internes : lecture des grades sans risque de plantage, flèches de navigation correctes en arabe et en hébreu."
 }

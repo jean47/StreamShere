@@ -353,7 +353,7 @@ class PrefsStore(context: Context) : Store {
     }
 
     override fun appRoles(): Map<String, String> {
-        val json = runCatching { JSONObject(prefs.getString("app_roles", "{}")) }.getOrNull()
+        val json = runCatching { JSONObject(prefs.getString("app_roles", "{}") ?: "{}") }.getOrNull()
             ?: return emptyMap()
         return json.keys().asSequence().associateWith { json.optString(it) }
     }
