@@ -65,14 +65,14 @@ Une communauté nouvellement créée place son créateur Propriétaire. La fiche
 ### Mise à jour
 
 - Au démarrage, l’application lit `android/updates/latest.json` via l’API GitHub
-  (`/contents/...?ref=android-app`, jamais mise en cache), avec repli sur l’URL brute
-  `raw.githubusercontent.com/jean47/StreamShere/android-app/...`
-  (à basculer sur `main` une fois la branche fusionnée).
-- Si `versionCode` est supérieur à celui de l’application, une fenêtre propose de **télécharger** la nouvelle version : le navigateur récupère l’APK, l’utilisateur l’ouvre depuis ses téléchargements, Android installe.
-- L’application **n’installe plus rien elle-même** : elle ne demande que `INTERNET`. C’est volontaire — `REQUEST_INSTALL_PACKAGES` (installer des APK) est le signal qui déclenchait « Appli dangereuse bloquée » dans Play Protect, et une mise à jour interne est de toute façon interdite par les règles du Play Store.
+  (`/contents/...?ref=main`, jamais mise en cache), avec repli sur l’URL brute
+  `raw.githubusercontent.com/jean47/StreamShere/main/...`.
+- Si `versionCode` est supérieur à celui de l’application, une fenêtre propose d’**installer** la nouvelle version. L’APK est téléchargé par l’application, son empreinte SHA-256 est comparée au `SHA256SUMS.txt` joint à la même release, puis l’installateur Android est lancé. Sans empreinte exploitable, rien n’est installé ; le bouton « Navigateur » ouvre la page de téléchargement en secours.
+- Le téléchargement ne suit que des redirections HTTPS vers `github.com`, `objects.githubusercontent.com`, `raw.githubusercontent.com` et `api.github.com`, et refuse un fichier de plus de 200 Mo.
+- `REQUEST_INSTALL_PACKAGES` n’est acceptable que parce que l’empreinte est vérifiée avant installation : le workflow de release refuse un manifeste qui ne désigne pas l’APK du run, puis joint `SHA256SUMS.txt` à la release.
 - Les données locales sont conservées par la mise à jour.
 
-Pour publier une version : incrémenter `versionCode`/`versionName` dans `android/app/build.gradle.kts`, joindre l’APK à une release GitHub, puis mettre à jour `android/updates/latest.json` (`version`, `versionCode`, `apkUrl`, `notes`).
+Pour publier une version : incrémenter `versionCode`/`versionName` dans `android/app/build.gradle.kts` et `android/updates/latest.json`, puis pousser le tag `android-v<version>` ; le workflow construit, vérifie et joint l’APK, l’AAB et `SHA256SUMS.txt` à la release.
 
 ### Logo néon
 

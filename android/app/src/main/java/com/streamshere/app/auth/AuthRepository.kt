@@ -25,7 +25,7 @@ class AuthRepository(context: Context) {
         context.getSharedPreferences("streamshere_auth", Context.MODE_PRIVATE)
     private val supabase = SupabaseAuth(context)
 
-    fun register(name: String, email: String, password: String, confirm: String): AuthOutcome {
+    suspend fun register(name: String, email: String, password: String, confirm: String): AuthOutcome {
         val cleanName = name.trim()
         val cleanEmail = email.trim().lowercase()
         validationError(cleanName, cleanEmail, password, confirm)?.let { return AuthOutcome.Failed(it) }
@@ -41,7 +41,7 @@ class AuthRepository(context: Context) {
         }
     }
 
-    fun login(email: String, password: String): AuthOutcome {
+    suspend fun login(email: String, password: String): AuthOutcome {
         val cleanEmail = email.trim().lowercase()
         if (!isEmail(cleanEmail)) return AuthOutcome.Failed("Cette adresse e-mail n'est pas valide.")
         if (password.isBlank()) return AuthOutcome.Failed("Saisis ton mot de passe.")
@@ -65,16 +65,23 @@ class AuthRepository(context: Context) {
     }
 
     /** Jeton à envoyer au serveur de paiement. `null` pour un invité ou une session expirée. */
-    fun accessToken(): String? = supabase.accessToken()
+    suspend fun accessToken(): String? = supabase.accessToken()
 
     fun signInGuest() {
         persist(Account(GUEST, "Invité", "@invite"))
     }
 
-    fun signOut() {
-        supabase.signOut()
+    /** Efface la session locale sans attendre le réseau et rend le jeton à révoquer. */
+    fun clearLocalSession(): String? {
+        val token = supabase.clearLocalSession()
         prefs.edit().clear().apply()
+        return token
     }
+
+    suspend fun revokeSession(token: String) = supabase.revokeSession(token)
+
+    /** Message à afficher quand la session ne peut pas survivre au redémarrage. */
+    val storageWarning: String? get() = supabase.storageWarning
 
     private fun persist(account: Account) {
         prefs.edit()

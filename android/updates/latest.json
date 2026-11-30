@@ -2,6 +2,5 @@
   "version": "0.9.7",
   "versionCode": 20,
   "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.9.7/StreamShere-0.9.7.apk",
-  "notes": "Sécurité : jetons chiffrés par le Keystore, mise à jour vérifiée par empreinte SHA-256, sauvegarde système désactivée. Le serveur limite la création de sessions de paiement.",
-  "sha256": "d9eaa0ffc5fd7ea7b06387d9fb76b0d25e14841669c9b3a26ac78ee4c2bdd326"
+  "notes": "Sécurité : jetons chiffrés par le Keystore, mise à jour vérifiée par empreinte SHA-256, sauvegarde système désactivée. Le serveur limite la création de sessions de paiement."
 }

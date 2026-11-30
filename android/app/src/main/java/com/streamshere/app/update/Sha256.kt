@@ -6,6 +6,8 @@ import java.security.MessageDigest
 /** Empreinte d'un fichier, en hexadécimal minuscule. Logique pure, testable hors Android. */
 object Sha256 {
 
+    private val HEX = Regex("^[0-9a-fA-F]{64}$")
+
     fun of(file: File): String = file.inputStream().use { of(it) }
 
     fun of(bytes: ByteArray): String = of(bytes.inputStream())
@@ -21,9 +23,10 @@ object Sha256 {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    /** Comparaison insensible à la casse ; une empreinte vide ne correspond à rien. */
-    fun matches(expected: String, actual: String): Boolean {
-        val clean = expected.trim().lowercase()
-        return clean.length == 64 && clean == actual.trim().lowercase()
-    }
+    /** Une empreinte exploitable fait exactement 64 caractères hexadécimaux. */
+    fun isValid(value: String): Boolean = HEX.matches(value.trim())
+
+    /** Comparaison insensible à la casse ; une empreinte invalide ne correspond à rien. */
+    fun matches(expected: String, actual: String): Boolean =
+        isValid(expected) && expected.trim().lowercase() == actual.trim().lowercase()
 }
