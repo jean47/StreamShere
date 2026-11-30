@@ -52,6 +52,15 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - Prix affichés « TTC » partout (exigence française) ; test dédié.
 - `LegalAndReadinessTest` inclut un garde-fou qui échoue si un motif de clé (`sk_live_`, `whsec_`, `BEGIN PRIVATE KEY`…) apparaît dans `src/main/java`.
 
+## Comptes (Supabase) — 0.9.6
+
+- `auth/SupabaseConfig.kt` : URL du projet + **clé publishable** (publique par conception, lisible dans l'APK). Jamais de `sb_secret_` ici.
+- `auth/SupabaseAuth.kt` : client GoTrue en HTTP direct (`HttpURLConnection`), sans dépendance ajoutée. `signUp`, `signIn`, `currentSession` (rafraîchit 60 s avant expiration), `signOut`, `resendConfirmation`. Jeton stocké dans `streamshere_supabase`.
+- `auth/AuthRepository.kt` : valide les champs **avant** tout appel réseau, délègue à Supabase, garde le mode invité local (`GUEST`, sans jeton). `accessToken()` renvoie le JWT à envoyer à la boutique, `null` pour un invité.
+- `auth/AuthController.kt` : asynchrone (`CoroutineScope`), expose `busy` ; l'interface navigue sur `signedIn`, jamais sur une valeur de retour.
+- L'écran de vérification par code local a été **supprimé** (`VerifyScreen.kt` + capture `01c-verification`) : il ne vérifiait rien. Si la confirmation e-mail est activée, le message invite à confirmer puis se connecter.
+- `SupabaseTokens` (dans `SupabaseAuth.kt`) est pur et testé : décodage de session, fraîcheur du jeton, traduction des messages d'erreur GoTrue.
+
 ## Identité (`server/auth.mjs`)
 
 - `createJwtVerifier({ jwksUrl, issuer, audience })` : JWT RS256/ES256 vérifié contre un JWKS public, sans dépendance. Indépendant du fournisseur (Supabase, Auth0, Keycloak, maison).

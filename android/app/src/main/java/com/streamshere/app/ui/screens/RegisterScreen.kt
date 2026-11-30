@@ -40,6 +40,7 @@ import com.streamshere.app.ui.theme.VioletBright
 @Composable
 fun RegisterScreen(
     error: String?,
+    busy: Boolean = false,
     onSubmit: (name: String, email: String, password: String, confirm: String) -> Unit,
     onBack: () -> Unit
 ) {
@@ -118,7 +119,8 @@ fun RegisterScreen(
         )
         Spacer(Modifier.height(20.dp))
         Button(
-            onClick = { onSubmit(name, email, password, confirm) },
+            onClick = { if (!busy) onSubmit(name, email, password, confirm) },
+            enabled = !busy,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),

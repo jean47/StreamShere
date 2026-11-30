@@ -39,7 +39,6 @@ import com.streamshere.app.ui.screens.BroadcastScreen
 import com.streamshere.app.ui.screens.PrivacyScreen
 import com.streamshere.app.ui.screens.PulseScreen
 import com.streamshere.app.ui.screens.SettingsScreen
-import com.streamshere.app.ui.screens.VerifyScreen
 import com.streamshere.app.ui.theme.Appearance
 import com.streamshere.app.ui.theme.AppearanceMode
 import com.streamshere.app.ui.theme.StreamShereTheme
@@ -97,19 +96,6 @@ class ScreenshotTest {
     @Test
     fun register() = capture("01b-inscription") {
         RegisterScreen(error = null, onSubmit = { _, _, _, _ -> }, onBack = {})
-    }
-
-    @Test
-    fun verify() = capture("01c-verification") {
-        VerifyScreen(
-            email = "jean@example.com",
-            demoCode = "482913",
-            secondsLeft = 254,
-            error = null,
-            onVerify = { },
-            onResend = { },
-            onBack = { }
-        )
     }
 
     @Test

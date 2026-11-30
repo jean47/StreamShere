@@ -51,6 +51,7 @@ import com.streamshere.app.ui.theme.VioletBright
 @Composable
 fun LoginScreen(
     error: String?,
+    busy: Boolean = false,
     onSubmit: (email: String, password: String) -> Unit,
     onRegister: () -> Unit,
     onGuest: () -> Unit
@@ -118,7 +119,8 @@ fun LoginScreen(
         )
         Spacer(Modifier.height(20.dp))
         Button(
-            onClick = { onSubmit(email, password) },
+            onClick = { if (!busy) onSubmit(email, password) },
+            enabled = !busy,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),

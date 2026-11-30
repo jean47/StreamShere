@@ -70,7 +70,6 @@ import com.streamshere.app.ui.screens.BundleAdminScreen
 import com.streamshere.app.ui.screens.CreatorSubscribersScreen
 import com.streamshere.app.ui.screens.MySubscriptionsScreen
 import com.streamshere.app.ui.screens.OffersScreen
-import com.streamshere.app.ui.screens.VerifyScreen
 import com.streamshere.app.ui.theme.DeepSpace
 import com.streamshere.app.ui.theme.NeonViolet
 import com.streamshere.app.ui.theme.SurfaceDark
@@ -86,9 +85,9 @@ fun StreamShereApp() {
     val context = LocalContext.current
     val state = remember { StreamShereState(PrefsStore(context.applicationContext)) }
     val billing = remember { BillingState(BillingStore(context.applicationContext)) }
-    val auth = remember { AuthController(AuthRepository(context.applicationContext)) }
-    val updateService = remember { UpdateService(context.applicationContext) }
     val scope = rememberCoroutineScope()
+    val auth = remember { AuthController(AuthRepository(context.applicationContext), scope) }
+    val updateService = remember { UpdateService(context.applicationContext) }
     var update by remember { mutableStateOf<UpdateInfo?>(null) }
     var updateMessage by remember { mutableStateOf<String?>(null) }
     val navController = rememberNavController()
@@ -105,18 +104,16 @@ fun StreamShereApp() {
         update = updateService.check()
     }
 
-    LaunchedEffect(auth.secondsLeft) {
-        if (auth.secondsLeft > 0) {
-            delay(1000)
-            auth.tick()
-        }
-    }
-
     LaunchedEffect(auth.signedIn) {
         val account = auth.account
         if (account != null && account.email != AuthRepository.GUEST) {
             if (state.name == "Jakobobo" && state.handle == "@jakobobo") {
                 state.updateProfile(account.name, account.handle, state.bio)
+            }
+        }
+        if (auth.signedIn) {
+            navController.navigate("home") {
+                popUpTo("login") { inclusive = true }
             }
         }
     }
@@ -148,11 +145,8 @@ fun StreamShereApp() {
             composable("login") {
                 LoginScreen(
                     error = auth.error,
-                    onSubmit = { email, password ->
-                        if (auth.login(email, password)) {
-                            navController.navigate("verify")
-                        }
-                    },
+                    busy = auth.busy,
+                    onSubmit = { email, password -> auth.login(email, password) },
                     onRegister = {
                         auth.clearError()
                         navController.navigate("register")
@@ -168,40 +162,15 @@ fun StreamShereApp() {
             composable("register") {
                 RegisterScreen(
                     error = auth.error,
+                    busy = auth.busy,
                     onSubmit = { name, email, password, confirm ->
-                        if (auth.register(name, email, password, confirm)) {
-                            navController.navigate("verify")
-                        }
+                        auth.register(name, email, password, confirm)
                     },
                     onBack = {
                         auth.clearError()
                         navController.popBackStack()
                     }
                 )
-            }
-            composable("verify") {
-                if (auth.pendingEmail.isBlank()) {
-                    LaunchedEffect(Unit) { navController.popBackStack() }
-                } else {
-                    VerifyScreen(
-                        email = auth.pendingEmail,
-                        demoCode = auth.demoCode,
-                        secondsLeft = auth.secondsLeft,
-                        error = auth.error,
-                        onVerify = { code ->
-                            if (auth.verify(code)) {
-                                navController.navigate("onboarding") {
-                                    popUpTo("login") { inclusive = true }
-                                }
-                            }
-                        },
-                        onResend = { auth.resend() },
-                        onBack = {
-                            auth.cancelVerification()
-                            navController.popBackStack()
-                        }
-                    )
-                }
             }
             composable("onboarding") {
                 OnboardingScreen(

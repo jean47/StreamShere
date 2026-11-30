@@ -2,135 +2,111 @@ package com.streamshere.app.auth
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.util.Base64
 import org.json.JSONObject
-import java.security.SecureRandom
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.PBEKeySpec
 
+sealed class AuthOutcome {
+    data class SignedIn(val account: AuthRepository.Account) : AuthOutcome()
+    object ConfirmationRequired : AuthOutcome()
+    data class Failed(val message: String) : AuthOutcome()
+}
+
+/**
+ * Authentification déléguée à Supabase. Les comptes ne sont plus locaux : le mot de passe ne
+ * quitte jamais l'appareil en clair vers nous, il part directement chez GoTrue, qui renvoie un
+ * jeton. C'est ce jeton que la boutique envoie au serveur de paiement.
+ *
+ * Le mode invité reste local : un invité n'a pas de compte, donc pas de jeton, donc pas d'achat.
+ */
 class AuthRepository(context: Context) {
 
     data class Account(val email: String, val name: String, val handle: String)
 
     private val prefs: SharedPreferences =
         context.getSharedPreferences("streamshere_auth", Context.MODE_PRIVATE)
-    private val random = SecureRandom()
+    private val supabase = SupabaseAuth(context)
 
-    fun register(name: String, email: String, password: String, confirm: String): String? {
+    fun register(name: String, email: String, password: String, confirm: String): AuthOutcome {
         val cleanName = name.trim()
         val cleanEmail = email.trim().lowercase()
-        when {
-            cleanName.length < 2 -> return "Le nom doit contenir au moins 2 caractères."
-            !isEmail(cleanEmail) -> return "Cette adresse e-mail n'est pas valide."
-            password.length < 8 -> return "Le mot de passe doit contenir au moins 8 caractères."
-            password != confirm -> return "Les deux mots de passe ne correspondent pas."
-        }
-        val accounts = accounts()
-        if (accounts.has(cleanEmail)) {
-            return "Un compte existe déjà avec cette adresse."
-        }
-        val salt = ByteArray(16).also { random.nextBytes(it) }
-        val account = JSONObject()
-            .put("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
-            .put("hash", hash(password, salt))
-            .put("name", cleanName)
-            .put("handle", handleFor(cleanName))
-        accounts.put(cleanEmail, account)
-        prefs.edit().putString("accounts", accounts.toString()).apply()
-        return null
-    }
+        validationError(cleanName, cleanEmail, password, confirm)?.let { return AuthOutcome.Failed(it) }
 
-    fun checkPassword(email: String, password: String): String? {
-        val cleanEmail = email.trim().lowercase()
-        if (!isEmail(cleanEmail)) return "Cette adresse e-mail n'est pas valide."
-        val account = accounts().optJSONObject(cleanEmail)
-            ?: return "Aucun compte avec cette adresse. Crée un compte d'abord."
-        val salt = Base64.decode(account.getString("salt"), Base64.NO_WRAP)
-        if (hash(password, salt) != account.getString("hash")) {
-            return "Mot de passe incorrect."
-        }
-        return null
-    }
-
-    fun startCode(email: String): String {
-        val cleanEmail = email.trim().lowercase()
-        val code = (100000 + random.nextInt(900000)).toString()
-        val payload = JSONObject()
-            .put("code", code)
-            .put("expiresAt", System.currentTimeMillis() + CODE_LIFETIME_MS)
-            .put("attempts", MAX_ATTEMPTS)
-        prefs.edit().putString("code_$cleanEmail", payload.toString()).apply()
-        return code
-    }
-
-    fun verifyCode(email: String, code: String): String? {
-        val cleanEmail = email.trim().lowercase()
-        val payload = prefs.getString("code_$cleanEmail", null)
-            ?.let { runCatching { JSONObject(it) }.getOrNull() }
-            ?: return "Aucun code en cours. Demande un nouveau code."
-        if (System.currentTimeMillis() > payload.optLong("expiresAt")) {
-            return "Code expiré. Demande un nouveau code."
-        }
-        val attempts = payload.optInt("attempts", MAX_ATTEMPTS)
-        if (attempts <= 0) {
-            return "Trop de tentatives. Demande un nouveau code."
-        }
-        if (payload.optString("code") != code.trim()) {
-            val left = attempts - 1
-            payload.put("attempts", left)
-            prefs.edit().putString("code_$cleanEmail", payload.toString()).apply()
-            return if (left > 0) {
-                "Code incorrect. Il reste $left essai${if (left > 1) "s" else ""}."
-            } else {
-                "Trop de tentatives. Demande un nouveau code."
+        return when (val result = supabase.signUp(cleanEmail, password, cleanName)) {
+            is SupabaseAuth.SignUpResult.Signed -> {
+                val account = Account(cleanEmail, cleanName, handleFor(cleanName))
+                persist(account)
+                AuthOutcome.SignedIn(account)
             }
+            SupabaseAuth.SignUpResult.ConfirmationRequired -> AuthOutcome.ConfirmationRequired
+            is SupabaseAuth.SignUpResult.Failed -> AuthOutcome.Failed(result.message)
         }
-        prefs.edit().remove("code_$cleanEmail").apply()
-        return null
     }
 
-    fun signIn(email: String) {
-        prefs.edit().putString("session", email.trim().lowercase()).apply()
-    }
+    fun login(email: String, password: String): AuthOutcome {
+        val cleanEmail = email.trim().lowercase()
+        if (!isEmail(cleanEmail)) return AuthOutcome.Failed("Cette adresse e-mail n'est pas valide.")
+        if (password.isBlank()) return AuthOutcome.Failed("Saisis ton mot de passe.")
 
-    fun signInGuest() {
-        prefs.edit().putString("session", GUEST).apply()
-    }
-
-    fun signOut() {
-        prefs.edit().remove("session").apply()
+        val session = supabase.signIn(cleanEmail, password).getOrElse { error ->
+            return AuthOutcome.Failed(error.message ?: "Connexion impossible.")
+        }
+        val name = session.name.ifBlank { cleanEmail.substringBefore('@') }
+        val account = Account(cleanEmail, name, handleFor(name))
+        persist(account)
+        return AuthOutcome.SignedIn(account)
     }
 
     fun session(): Account? {
-        val email = prefs.getString("session", null) ?: return null
-        if (email == GUEST) return Account("invite@streamshere.app", "Invité", "@invite")
-        val account = accounts().optJSONObject(email) ?: return null
-        return Account(email, account.optString("name"), account.optString("handle"))
+        val email = prefs.getString("email", null) ?: return null
+        return Account(
+            email = email,
+            name = prefs.getString("name", "").orEmpty(),
+            handle = prefs.getString("handle", "").orEmpty()
+        )
     }
 
-    private fun accounts(): JSONObject =
-        prefs.getString("accounts", null)?.let { runCatching { JSONObject(it) }.getOrNull() }
-            ?: JSONObject()
+    /** Jeton à envoyer au serveur de paiement. `null` pour un invité ou une session expirée. */
+    fun accessToken(): String? = supabase.accessToken()
 
-    private fun handleFor(name: String): String {
-        val base = name.lowercase().filter { it.isLetterOrDigit() }
-        val suffix = (10 + random.nextInt(90)).toString()
-        return "@" + (base.ifBlank { "createur" } + suffix)
+    fun signInGuest() {
+        persist(Account(GUEST, "Invité", "@invite"))
     }
 
-    private fun hash(password: String, salt: ByteArray): String {
-        val spec = PBEKeySpec(password.toCharArray(), salt, ITERATIONS, 256)
-        val key = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
-        return Base64.encodeToString(key, Base64.NO_WRAP)
+    fun signOut() {
+        supabase.signOut()
+        prefs.edit().clear().apply()
     }
 
-    private fun isEmail(value: String): Boolean =
-        Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(value)
+    private fun persist(account: Account) {
+        prefs.edit()
+            .putString("email", account.email)
+            .putString("name", account.name)
+            .putString("handle", account.handle)
+            .apply()
+    }
+
+    private fun validationError(name: String, email: String, password: String, confirm: String): String? = when {
+        name.length < 2 -> "Le nom doit contenir au moins 2 caractères."
+        !isEmail(email) -> "Cette adresse e-mail n'est pas valide."
+        password.length < 8 -> "Le mot de passe doit contenir au moins 8 caractères."
+        !password.any { it.isUpperCase() } -> "Ajoute au moins une majuscule au mot de passe."
+        !password.any { it.isDigit() } -> "Ajoute au moins un chiffre au mot de passe."
+        password != confirm -> "Les deux mots de passe ne correspondent pas."
+        else -> null
+    }
 
     companion object {
-        const val GUEST = "guest"
-        const val MAX_ATTEMPTS = 3
-        const val CODE_LIFETIME_MS = 5 * 60 * 1000L
-        private const val ITERATIONS = 120_000
+        const val GUEST = "invite@streamshere.app"
+
+        fun isEmail(value: String): Boolean =
+            Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]{2,}$").matches(value)
+
+        fun handleFor(name: String): String {
+            val slug = name.lowercase()
+                .map { if (it.isLetterOrDigit()) it else '.' }
+                .joinToString("")
+                .replace(Regex("\\.+"), ".")
+                .trim('.')
+            return "@" + slug.ifBlank { "streamer" }
+        }
     }
 }
