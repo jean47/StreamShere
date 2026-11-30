@@ -55,6 +55,7 @@ import com.streamshere.app.ui.screens.LiveScreen
 import com.streamshere.app.ui.screens.LoginScreen
 import com.streamshere.app.ui.screens.MessagesScreen
 import com.streamshere.app.ui.screens.AppearanceScreen
+import com.streamshere.app.ui.screens.ShopScreen
 import com.streamshere.app.ui.screens.NotificationsScreen
 import com.streamshere.app.ui.screens.OnboardingScreen
 import com.streamshere.app.ui.screens.ProfileScreen
@@ -223,6 +224,9 @@ fun StreamShereApp() {
                     onOpenNotifications = { navController.navigate("notifications") }
                 )
             }
+            composable("shop") {
+                ShopScreen(onBack = { navController.popBackStack() })
+            }
             composable("appearance") {
                 AppearanceScreen(state, onBack = { navController.popBackStack() })
             }
@@ -324,6 +328,7 @@ fun StreamShereApp() {
                     onOpenBundleAdmin = { navController.navigate("bundle-admin") },
                     onOpenNotifications = { navController.navigate("notifications") },
                     onOpenAppearance = { navController.navigate("appearance") },
+                    onOpenShop = { navController.navigate("shop") },
                     onOpenPrivacy = { navController.navigate("privacy") },
                     onOpenHelp = { navController.navigate("help") },
                     onLogout = {

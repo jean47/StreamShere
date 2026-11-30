@@ -55,6 +55,7 @@ fun SettingsScreen(
     onOpenBundleAdmin: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenAppearance: () -> Unit,
+    onOpenShop: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenHelp: () -> Unit,
     onLogout: () -> Unit
@@ -126,6 +127,11 @@ fun SettingsScreen(
                 subtitle = "Partager ton statut en ligne",
                 checked = state.activityVisible,
                 onChange = { state.applyActivityVisibility(it) }
+            )
+            SettingsAction(
+                title = "Boutique",
+                subtitle = "Ouverture prochaine — abonnements non actifs",
+                onClick = onOpenShop
             )
             SettingsAction(
                 title = "Abonnements",

@@ -1,6 +1,6 @@
 {
-  "version": "0.9.3",
-  "versionCode": 16,
-  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.9.3/StreamShere-0.9.3.apk",
-  "notes": "Apparence : thème sombre, noir absolu ou clair, et taille du texte (normal, grand, très grand)."
+  "version": "0.9.4",
+  "versionCode": 17,
+  "apkUrl": "https://github.com/jean47/StreamShere/releases/download/android-v0.9.4/StreamShere-0.9.4.apk",
+  "notes": "Boutique en vitrine : formules et tarifs affichés, ouverture prochaine, abonnements non actifs."
 }

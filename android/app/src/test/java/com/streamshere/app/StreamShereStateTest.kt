@@ -2,6 +2,9 @@ package com.streamshere.app
 
 import com.streamshere.app.data.AppRole
 import com.streamshere.app.data.CommunityRole
+import com.streamshere.app.billing.Shop
+import com.streamshere.app.billing.ShopPurchase
+import com.streamshere.app.billing.ShopStatus
 import com.streamshere.app.data.MemoryStore
 import com.streamshere.app.data.NotificationKind
 import com.streamshere.app.ui.theme.Appearance
@@ -36,6 +39,33 @@ class StreamShereStateTest {
         state.deletePost(id)
         assertTrue(state.posts.isEmpty())
         assertTrue(store.posts().isEmpty())
+    }
+
+    @Test
+    fun la_boutique_est_en_vitrine_et_aucun_plan_n_est_achetable() {
+        assertFalse(ShopStatus.OPENING_SOON.canPurchase)
+        assertTrue(Shop.plans().none { it.available })
+        assertTrue(Shop.creatorTiers().none { it.available })
+    }
+
+    @Test
+    fun un_achat_est_refuse_tant_que_la_boutique_n_est_pas_ouverte() {
+        val outcome = Shop.purchase("premium")
+        assertTrue(outcome is ShopPurchase.Refused)
+        assertTrue((outcome as ShopPurchase.Refused).reason.contains("Ouverture prochaine"))
+    }
+
+    @Test
+    fun les_tarifs_de_la_boutique_viennent_du_catalogue() {
+        val premium = Shop.plans().first { it.id == "premium" }
+        assertEquals("5,99 € / mois", premium.monthly)
+        assertEquals("59,99 € / an", premium.yearly)
+
+        val free = Shop.plans().first { it.id == "free" }
+        assertEquals("Inclus", free.monthly)
+
+        assertEquals(3, Shop.creatorTiers().size)
+        assertEquals("2,99 € / mois", Shop.creatorTiers().first().monthly)
     }
 
     @Test

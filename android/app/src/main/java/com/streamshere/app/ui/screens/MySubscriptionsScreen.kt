@@ -74,7 +74,7 @@ fun MySubscriptionsScreen(
                     Text("Mes abonnements", color = TextPrimary, style = MaterialTheme.typography.titleLarge)
                     Text("Grade, créateurs et factures", color = TextMuted, fontSize = 11.sp)
                 }
-                SoonBadge("Paiements désactivés")
+                SoonBadge("Ouverture prochaine — non actif")
             }
         }
 

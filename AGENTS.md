@@ -44,6 +44,13 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - `updateCommunity(id, nom, description, imagePath)` : fondateur et admins seulement, renvoie `false` sinon. Un nom vide conserve l'ancien. `updateCommunityDescription` reste un raccourci.
 - L'image est une copie locale (`LocalImages`, dossier `files/identity`), affichée à la place du dégradé dans l'en-tête.
 
+## Boutique (0.9.4)
+
+- `billing/Shop.kt` : vitrine des abonnements. `ShopStatus.OPENING_SOON` verrouille tout ; `Shop.purchase()` retourne toujours `Refused`, jamais `Accepted`.
+- Les tarifs viennent de `billing/Catalog.kt` (`Grade`, `CreatorTier`) — aucune valeur en dur dans l'interface.
+- `ui/screens/ShopScreen.kt` (route `shop`, entrée « Boutique » dans les réglages) : bannière « Ouverture prochaine », boutons inactifs « Bientôt disponible ».
+- **Aucune clé de paiement ne doit entrer dans le dépôt ni dans l'APK** : un secret `sk_*` se décompile. L'activation d'un abonnement devra passer par un serveur qui garde la clé et confirme le paiement.
+
 ## Apparence (0.9.3)
 
 - `ui/theme/Theme.kt` : `AppearanceMode` (DARK / AMOLED / LIGHT) et `TextScale` (1 / 1,15 / 1,3). Les couleurs sont des **getters** qui lisent `Appearance` : un changement recompose les écrans, pas besoin de redémarrer.
