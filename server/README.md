@@ -99,12 +99,73 @@ Sans abonnement : `{"status":"none","planId":null,"period":null,"renewsAt":null}
 5. **Aucune donnée de carte ne transite par ce serveur.** Le paiement se fait sur la page du prestataire ; on ne reçoit qu'un identifiant de session et un montant.
 6. **Aucune clé secrète dans l'application.** Elle vit ici, lue depuis l'environnement.
 
+## Stripe
+
+L'adaptateur `stripe-provider.mjs` parle à l'API Stripe sans SDK : un `POST` pour ouvrir une session, une vérification de signature pour les confirmations.
+
+### Variables d'environnement
+
+```bash
+STRIPE_SECRET_KEY=sk_live_…            # ou sk_test_… pour les essais
+STRIPE_WEBHOOK_SECRET=whsec_…          # secret du point d'entrée webhook
+STRIPE_PRICE_PREMIUM_MONTHLY=price_…   # facultatif mais recommandé
+STRIPE_PRICE_PREMIUM_YEARLY=price_…
+STRIPE_PRICE_CREATOR_MONTHLY=price_…
+STRIPE_PRICE_CREATOR_YEARLY=price_…
+SHOP_SUCCESS_URL=https://tondomaine.fr/abonnement/merci
+SHOP_CANCEL_URL=https://tondomaine.fr/abonnement/annule
+```
+
+Sans `STRIPE_SECRET_KEY`, le serveur reste en mode développement et renvoie `checkout.invalid`. Avec la clé mais sans `STRIPE_WEBHOOK_SECRET`, il refuse de démarrer : sans ce secret, aucune confirmation ne peut être vérifiée.
+
+### Créer les prix — et pourquoi c'est mieux que `price_data`
+
+Dans le tableau de bord Stripe : *Catalogue de produits* → un produit « StreamShere Premium » → un prix récurrent de 5,99 € avec **`tax_behavior: inclusive`**.
+
+C'est ce dernier point qui compte. Nos tarifs sont TTC, et `price_data` (le repli quand aucun identifiant de prix n'est fourni) ne permet pas de déclarer un prix TTC. Sans `tax_behavior: inclusive`, Stripe Tax ne peut pas extraire la TVA correctement et le client paierait la taxe par-dessus.
+
+Le repli existe pour les essais : le montant vient alors du catalogue interne, jamais du client.
+
+### Webhook
+
+Tableau de bord Stripe → *Développeurs → Webhooks → Ajouter un point d'entrée* :
+
+- URL : `https://api.tondomaine.fr/v1/webhooks/payments`
+- Évènements : `checkout.session.completed`, `invoice.paid`, `customer.subscription.deleted`
+
+Le secret `whsec_…` affiché à la création va dans `STRIPE_WEBHOOK_SECRET`.
+
+Ce que le serveur en fait :
+
+| Évènement Stripe | Effet |
+|---|---|
+| `checkout.session.completed` | active si `payment_status` vaut `paid` ou `no_payment_required`, et si le montant égale celui du catalogue |
+| `invoice.paid` | repousse `renewsAt` à la fin de la période payée |
+| `customer.subscription.deleted` | passe l'abonnement en `cancelled`, en conservant la date de fin |
+| tout le reste | `200 {"ok":true,"ignored":true}` — ignoré, pas rejeté |
+
+### Essayer sans dépenser
+
+```bash
+stripe listen --forward-to localhost:8787/v1/webhooks/payments
+# affiche un whsec_… de test à mettre dans STRIPE_WEBHOOK_SECRET
+```
+
+Carte de test : `4242 4242 4242 4242`, une date future quelconque, un CVC à trois chiffres.
+
+### Ce que l'adaptateur ne fait pas
+
+- **Pas de portail client.** La résiliation en libre-service se configure côté Stripe (portail de facturation) et doit être exposée dans l'application. Le serveur sait seulement recevoir la conséquence (`customer.subscription.deleted`).
+- **Pas de route de remboursement.** Stripe le fait depuis son tableau de bord ; l'abonnement se met à jour via les évènements.
+- **Pas de gestion des échecs de paiement.** Stripe relance (dunning) et finit par résilier ; on suit `invoice.paid` et `customer.subscription.deleted`.
+- **`current_period_end`** a changé de place selon les versions d'API Stripe ; s'il est absent, `renewsAt` est laissé tel quel plutôt que recalculé au hasard.
+
 ## Brancher un vrai prestataire
 
 Il reste trois choses, dans cet ordre :
 
 1. **La vérification des jetons.** `authenticate()` accepte n'importe quel jeton en `DEV_MODE=1`. En production, valide la signature du jeton auprès du service d'authentification de l'application et extrais l'identifiant utilisateur. Tant que ce n'est pas fait, `DEV_MODE=0` fait échouer le démarrage — exprès.
-2. **Le guichet de paiement.** Passe `provider: { createCheckout: async (session) => url }`. Avec Stripe : `stripe.checkout.sessions.create({ mode: 'payment', line_items: [{ price, quantity: 1 }], client_reference_id: session.id, success_url, cancel_url })`, et renvoie `session.url`. La clé `sk_…` est lue depuis l'environnement du serveur, jamais écrite dans un fichier versionné.
+2. **Le guichet de paiement.** Déjà fait pour Stripe : voir la section ci-dessus. `index.mjs` branche l'adaptateur dès que `STRIPE_SECRET_KEY` est présent.
 3. **La persistance.** Les sessions et abonnements vivent en mémoire : au redémarrage, tout est perdu. Remplace les trois `Map` par une base (SQLite suffit) avant de facturer quelqu'un.
 
 Manquent aussi, et ce n'est pas du code : les mentions légales, les CGV, la TVA, et le droit de rétractation. En France, encaisser sans ces éléments n'est pas un raccourci, c'est une infraction.

@@ -126,9 +126,15 @@ export function createPaymentsServer({
     }
     sessions.set(session.id, session)
 
-    const checkoutUrl = provider
-      ? await provider.createCheckout(session)
-      : `https://checkout.invalid/${session.id}`
+    let checkoutUrl
+    try {
+      checkoutUrl = provider
+        ? await provider.createCheckout(session)
+        : `https://checkout.invalid/${session.id}`
+    } catch (error) {
+      sessions.delete(session.id)
+      return fail(res, 502, 'provider_error', error.message ?? 'Prestataire injoignable.')
+    }
 
     send(res, 201, {
       sessionId: session.id,
@@ -139,49 +145,30 @@ export function createPaymentsServer({
     })
   }
 
-  async function handleWebhook(req, res) {
-    const raw = await readBody(req)
-    if (!signatureMatches(webhookSecret, req.headers['x-streamshere-signature'], raw, now())) {
-      return fail(res, 401, 'bad_signature', 'Signature absente, invalide ou expirée.')
+  function subscriptionByProviderId(id) {
+    if (!id) return null
+    for (const subscription of subscriptions.values()) {
+      if (subscription.subscriptionId === id) return subscription
     }
+    return null
+  }
 
-    let event
-    try {
-      event = JSON.parse(raw)
-    } catch {
-      return fail(res, 400, 'bad_request', 'Corps JSON invalide.')
-    }
-
-    if (!event?.id || event.type !== 'checkout.completed') {
-      return fail(res, 400, 'unsupported_event', 'Évènement non pris en charge.')
-    }
-
-    if (handledEvents.has(event.id)) {
-      return send(res, 200, { ok: true, duplicate: true })
-    }
-
+  function applyCheckoutCompleted(res, event) {
     const data = event.data ?? {}
     const session = sessions.get(data.sessionId)
     if (!session) return fail(res, 404, 'unknown_session', 'Session inconnue.')
 
-    if (data.status !== 'paid') {
-      handledEvents.add(event.id)
-      return send(res, 200, { ok: true, activated: false })
-    }
+    if (data.status !== 'paid') return send(res, 200, { ok: true, activated: false })
 
-    if (data.amount !== session.amount || data.currency !== session.currency) {
+    if (data.amount !== session.amount || (data.currency && data.currency !== session.currency)) {
       // Un montant différent de celui du catalogue est un signal d'altération : on refuse
       // et on n'active rien, même si le prestataire dit « payé ».
       return fail(res, 409, 'amount_mismatch', 'Montant ou devise différents de la session.')
     }
 
-    if (session.status === 'paid') {
-      handledEvents.add(event.id)
-      return send(res, 200, { ok: true, duplicate: true })
-    }
+    if (session.status === 'paid') return send(res, 200, { ok: true, duplicate: true })
 
     session.status = 'paid'
-    handledEvents.add(event.id)
     const duration = session.period === 'yearly' ? 365 * DAY : 30 * DAY
     subscriptions.set(session.userId, {
       userId: session.userId,
@@ -189,10 +176,64 @@ export function createPaymentsServer({
       period: session.period,
       status: 'active',
       startedAt: now(),
-      renewsAt: now() + duration
+      renewsAt: now() + duration,
+      customerId: data.customerId ?? null,
+      subscriptionId: data.subscriptionId ?? null
     })
+    return send(res, 200, { ok: true, activated: true })
+  }
 
-    send(res, 200, { ok: true, activated: true })
+  function applyRenewal(res, event) {
+    const data = event.data ?? {}
+    const subscription = subscriptionByProviderId(data.subscriptionId)
+    if (!subscription) return send(res, 200, { ok: true, ignored: true })
+
+    subscription.status = 'active'
+    subscription.renewsAt = data.renewsAt
+      ?? now() + (subscription.period === 'yearly' ? 365 * DAY : 30 * DAY)
+    return send(res, 200, { ok: true, renewed: true })
+  }
+
+  function applyCancellation(res, event) {
+    const data = event.data ?? {}
+    const subscription = subscriptionByProviderId(data.subscriptionId)
+    if (!subscription) return send(res, 200, { ok: true, ignored: true })
+
+    subscription.status = 'cancelled'
+    if (data.renewsAt) subscription.renewsAt = data.renewsAt
+    return send(res, 200, { ok: true, cancelled: true })
+  }
+
+  async function handleWebhook(req, res) {
+    const raw = await readBody(req)
+
+    let event
+    try {
+      if (provider?.verifyWebhook) {
+        event = provider.verifyWebhook(raw, req.headers)
+      } else if (signatureMatches(webhookSecret, req.headers['x-streamshere-signature'], raw, now())) {
+        event = JSON.parse(raw)
+      } else {
+        return fail(res, 401, 'bad_signature', 'Signature absente, invalide ou expirée.')
+      }
+    } catch (error) {
+      return fail(res, 401, 'bad_signature', error.message ?? 'Signature invalide.')
+    }
+
+    if (!event?.id) return fail(res, 400, 'bad_request', 'Évènement sans identifiant.')
+    if (handledEvents.has(event.id)) return send(res, 200, { ok: true, duplicate: true })
+    handledEvents.add(event.id)
+
+    switch (event.type) {
+      case 'checkout.completed':
+        return applyCheckoutCompleted(res, event)
+      case 'subscription.renewed':
+        return applyRenewal(res, event)
+      case 'subscription.cancelled':
+        return applyCancellation(res, event)
+      default:
+        return send(res, 200, { ok: true, ignored: true })
+    }
   }
 
   async function handleSubscription(req, res) {

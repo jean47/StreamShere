@@ -52,6 +52,15 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - Prix affichés « TTC » partout (exigence française) ; test dédié.
 - `LegalAndReadinessTest` inclut un garde-fou qui échoue si un motif de clé (`sk_live_`, `whsec_`, `BEGIN PRIVATE KEY`…) apparaît dans `src/main/java`.
 
+## Stripe (`server/stripe-provider.mjs`)
+
+- Adaptateur sans SDK : `encodeForm` (clés imbriquées), `createStripeProvider` (Checkout en `mode=subscription`, `Idempotency-Key` sur l'id de session), `verifyStripeSignature` (HMAC `t=…,v1=…` sur `<t>.<corps>`, tolérance 5 min, plusieurs `v1` acceptés), `translateStripeEvent`.
+- Évènements traduits : `checkout.session.completed` → `checkout.completed`, `invoice.paid` → `subscription.renewed`, `customer.subscription.deleted` → `subscription.cancelled` ; tout le reste → `ignored` (200, pas de rejet).
+- `payments.mjs` délègue la vérification à `provider.verifyWebhook` quand un prestataire est fourni ; sinon il garde le HMAC interne (`X-StreamShere-Signature`).
+- Prix : `STRIPE_PRICE_<PLAN>_<PÉRIODE>` recommandés (un prix Stripe porte `tax_behavior: inclusive`, indispensable pour du TTC) ; repli `price_data` sinon, avec avertissement au démarrage.
+- `index.mjs` refuse de démarrer avec `STRIPE_SECRET_KEY` mais sans `STRIPE_WEBHOOK_SECRET`.
+- 24 tests (`node --test`) : signatures, traduction d'évènements, parcours complet contre un faux guichet Stripe local.
+
 ## Serveur de paiement (`server/`)
 
 - Node pur, zéro dépendance : `payments.mjs` (logique + `createPaymentsServer`), `index.mjs` (entrée), `payments.test.mjs` (12 tests via `node --test`).

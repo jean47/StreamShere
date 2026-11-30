@@ -94,6 +94,13 @@ sudo install -d -m 750 -o root -g streamshere /etc/streamshere
 sudo sh -c 'echo "PAYMENTS_WEBHOOK_SECRET=$(node -e "console.log(require(\"crypto\").randomBytes(32).toString(\"hex\"))")" > /etc/streamshere/payments.env'
 sudo sh -c 'echo "PORT=8787" >> /etc/streamshere/payments.env'
 sudo sh -c 'echo "DEV_MODE=1" >> /etc/streamshere/payments.env'
+# Stripe (remplace les valeurs, ne les colle jamais dans un message ou un dépôt)
+sudo sh -c 'echo "STRIPE_SECRET_KEY=sk_…" >> /etc/streamshere/payments.env'
+sudo sh -c 'echo "STRIPE_WEBHOOK_SECRET=whsec_…" >> /etc/streamshere/payments.env'
+sudo sh -c 'echo "STRIPE_PRICE_PREMIUM_MONTHLY=price_…" >> /etc/streamshere/payments.env'
+sudo sh -c 'echo "STRIPE_PRICE_PREMIUM_YEARLY=price_…" >> /etc/streamshere/payments.env'
+sudo sh -c 'echo "STRIPE_PRICE_CREATOR_MONTHLY=price_…" >> /etc/streamshere/payments.env'
+sudo sh -c 'echo "STRIPE_PRICE_CREATOR_YEARLY=price_…" >> /etc/streamshere/payments.env'
 sudo chown root:streamshere /etc/streamshere/payments.env
 sudo chmod 640 /etc/streamshere/payments.env
 ```
@@ -160,6 +167,15 @@ sudo certbot --nginx -d api.tondomaine.fr --agree-tos -m ton@email.fr --redirect
 Certbot installe le renouvellement automatique. Vérifie-le : `sudo certbot renew --dry-run`.
 
 Le service n'écoute que sur `127.0.0.1` grâce à nginx ; le port 8787 n'est pas exposé, et ufw ne l'ouvre pas.
+
+## 6 bis. Brancher Stripe
+
+1. Créer les quatre prix dans le tableau de bord (prix récurrents, **`tax_behavior: inclusive`** puisque nos tarifs sont TTC).
+2. Créer le point d'entrée webhook `https://api.tondomaine.fr/v1/webhooks/payments` avec les évènements `checkout.session.completed`, `invoice.paid`, `customer.subscription.deleted`.
+3. Recopier les identifiants dans `/etc/streamshere/payments.env`, puis `sudo systemctl restart streamshere-payments`.
+4. Vérifier dans les journaux : `journalctl -u streamshere-payments -n 20 --no-pager` doit annoncer « Prestataire : Stripe — 4 prix préenregistrés ».
+
+Ne teste jamais avec une clé live : commence par `sk_test_…`, une carte `4242 4242 4242 4242`, et le mode test du tableau de bord.
 
 ## 7. Vérifier que ça répond
 
