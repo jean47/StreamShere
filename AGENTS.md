@@ -52,6 +52,15 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - Prix affichés « TTC » partout (exigence française) ; test dédié.
 - `LegalAndReadinessTest` inclut un garde-fou qui échoue si un motif de clé (`sk_live_`, `whsec_`, `BEGIN PRIVATE KEY`…) apparaît dans `src/main/java`.
 
+## Identité (`server/auth.mjs`)
+
+- `createJwtVerifier({ jwksUrl, issuer, audience })` : JWT RS256/ES256 vérifié contre un JWKS public, sans dépendance. Indépendant du fournisseur (Supabase, Auth0, Keycloak, maison).
+- Refus explicites et testés : `alg: none`, HS256, mauvaise clé, expiré, sans `exp`, `aud`/`iss` inattendus, `kid` inconnu (un rechargement unique pour la rotation).
+- JWKS en cache 5 min ; `AUTH_AUDIENCE` est obligatoire dès que `AUTH_JWKS_URL` est renseigné.
+- `payments.mjs` : `authenticate()` est async, utilise le vérificateur s'il existe, sinon `devMode` (jeton = identité, banc d'essai).
+- `index.mjs` : avec `AUTH_JWKS_URL`, `DEV_MODE` n'influence plus l'authentification ; sans vérificateur et `DEV_MODE=0`, le démarrage échoue.
+- **Côté app, rien n'est branché** : les comptes restent locaux (`AuthRepository`), l'APK n'envoie pas de JWT. C'est la dernière marche avant d'ouvrir la boutique.
+
 ## Persistance du serveur (`server/storage.mjs`)
 
 - `createJsonStore({ path })` : fichier JSON, écriture temporaire puis `renameSync` (atomique), permissions 600, évènements traités bornés à 500. Fichier corrompu déplacé en `.corrompu-<ts>`, jamais écrasé.

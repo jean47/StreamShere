@@ -74,6 +74,7 @@ export function createPaymentsServer({
   webhookSecret,
   provider = null,
   store = null,
+  verifier = null,
   now = () => Date.now(),
   devMode = true
 } = {}) {
@@ -98,12 +99,21 @@ export function createPaymentsServer({
     })
   }
 
-  function authenticate(req) {
+  async function authenticate(req) {
     const header = req.headers.authorization ?? ''
     const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
     if (!token) return null
-    // DEV_MODE : le jeton fait office d'identité. En production, valider la signature du jeton
-    // auprès du service d'authentification et en extraire l'identifiant utilisateur.
+
+    if (verifier) {
+      try {
+        return await verifier.verify(token)
+      } catch {
+        return null
+      }
+    }
+
+    // Sans vérificateur : le jeton fait office d'identité. Accepté uniquement en développement,
+    // et le serveur refuse de démarrer dans ce cas si DEV_MODE=0.
     if (devMode) return { userId: token }
     return null
   }
@@ -113,7 +123,7 @@ export function createPaymentsServer({
   }
 
   async function handleSession(req, res) {
-    const user = authenticate(req)
+    const user = await authenticate(req)
     if (!user) return fail(res, 401, 'unauthorized', 'Jeton manquant ou invalide.')
 
     let body
@@ -260,7 +270,7 @@ export function createPaymentsServer({
   }
 
   async function handleSubscription(req, res) {
-    const user = authenticate(req)
+    const user = await authenticate(req)
     if (!user) return fail(res, 401, 'unauthorized', 'Jeton manquant ou invalide.')
 
     const subscription = subscriptions.get(user.userId)

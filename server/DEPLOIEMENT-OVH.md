@@ -101,6 +101,10 @@ sudo sh -c 'echo "STRIPE_PRICE_PREMIUM_MONTHLY=price_…" >> /etc/streamshere/pa
 sudo sh -c 'echo "STRIPE_PRICE_PREMIUM_YEARLY=price_…" >> /etc/streamshere/payments.env'
 sudo sh -c 'echo "STRIPE_PRICE_CREATOR_MONTHLY=price_…" >> /etc/streamshere/payments.env'
 sudo sh -c 'echo "STRIPE_PRICE_CREATOR_YEARLY=price_…" >> /etc/streamshere/payments.env'
+# Identité (obligatoire pour encaisser : sans ça, DEV_MODE=1 reste un banc d'essai)
+sudo sh -c 'echo "AUTH_JWKS_URL=https://<projet>.supabase.co/auth/v1/.well-known/jwks.json" >> /etc/streamshere/payments.env'
+sudo sh -c 'echo "AUTH_ISSUER=https://<projet>.supabase.co/auth/v1" >> /etc/streamshere/payments.env'
+sudo sh -c 'echo "AUTH_AUDIENCE=streamshere-shop" >> /etc/streamshere/payments.env'
 sudo chown root:streamshere /etc/streamshere/payments.env
 sudo chmod 640 /etc/streamshere/payments.env
 ```
@@ -173,7 +177,7 @@ Le service n'écoute que sur `127.0.0.1` grâce à nginx ; le port 8787 n'est pa
 1. Créer les quatre prix dans le tableau de bord (prix récurrents, **`tax_behavior: inclusive`** puisque nos tarifs sont TTC).
 2. Créer le point d'entrée webhook `https://api.tondomaine.fr/v1/webhooks/payments` avec les évènements `checkout.session.completed`, `invoice.paid`, `customer.subscription.deleted`.
 3. Recopier les identifiants dans `/etc/streamshere/payments.env`, puis `sudo systemctl restart streamshere-payments`.
-4. Vérifier dans les journaux : `journalctl -u streamshere-payments -n 20 --no-pager` doit annoncer « Prestataire : Stripe — 4 prix préenregistrés ».
+4. Vérifier dans les journaux : `journalctl -u streamshere-payments -n 20 --no-pager` doit annoncer « Prestataire : Stripe — 4 prix préenregistrés » et « Identité : jetons JWT vérifiés ».
 
 Ne teste jamais avec une clé live : commence par `sk_test_…`, une carte `4242 4242 4242 4242`, et le mode test du tableau de bord.
 
@@ -221,9 +225,9 @@ sudo systemctl restart streamshere-payments
 
 Trois chantiers, dans cet ordre :
 
-1. **Persistance** — remplacer les trois `Map` de `payments.mjs` par SQLite. Sans ça, un redémarrage efface un abonnement payé.
-2. **Vérification des jetons** — `authenticate()` croit le client sur parole. En production, valider la signature du jeton et en extraire l'identifiant.
-3. **Prestataire** — compte marchand, puis `provider.createCheckout`. La clé `sk_…` se met dans `/etc/streamshere/payments.env` (droits 640), jamais dans le dépôt.
+1. **Persistance** — faite (`storage.mjs`, fichier JSON atomique).
+2. **Vérification des jetons** — faite (`auth.mjs`, JWKS). Reste à obtenir un jeton côté application.
+3. **Prestataire** — fait (`stripe-provider.mjs`). Reste à créer les prix et le webhook dans le tableau de bord.
 
 Et côté application : remplir les champs juridiques, puis lever `Shop.available`. La boutique affiche « Conditions réunies : 2/7 » tant que ce n'est pas fait.
 

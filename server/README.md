@@ -99,6 +99,38 @@ Sans abonnement : `{"status":"none","planId":null,"period":null,"renewsAt":null}
 5. **Aucune donnée de carte ne transite par ce serveur.** Le paiement se fait sur la page du prestataire ; on ne reçoit qu'un identifiant de session et un montant.
 6. **Aucune clé secrète dans l'application.** Elle vit ici, lue depuis l'environnement.
 
+## Identité — qui a le droit d'acheter
+
+Le serveur ne croit personne sur parole : il vérifie un **jeton JWT** signé par un fournisseur d'identité, avec sa clé publique publiée en JWKS.
+
+```bash
+AUTH_JWKS_URL=https://<projet>.supabase.co/auth/v1/.well-known/jwks.json
+AUTH_ISSUER=https://<projet>.supabase.co/auth/v1
+AUTH_AUDIENCE=streamshere-shop
+```
+
+`auth.mjs` est volontairement indépendant du fournisseur : Supabase, Auth0, Keycloak, Firebase avec un émetteur JWT, ou un service maison — seule l'adresse du JWKS change.
+
+Ce qui est refusé, et testé :
+
+| Tentative | Réponse |
+|---|---|
+| `alg: none` | 401 — l'algorithme doit être RS256 ou ES256 |
+| HS256 (confusion d'algorithme) | 401 |
+| jeton signé par une autre clé | 401 |
+| jeton expiré, ou sans `exp` | 401 |
+| `aud` d'un autre service | 401 — sinon un jeton d'une autre application ouvrirait la boutique |
+| `iss` inattendu | 401 |
+| clé absente du JWKS | 401, après un rechargement (rotation de clé) |
+
+Le JWKS est mis en cache cinq minutes ; une clé inconnue déclenche un rechargement unique avant refus.
+
+Sans `AUTH_JWKS_URL`, le serveur retombe sur le mode banc d'essai (le jeton fait office d'identité) et **refuse de démarrer si `DEV_MODE=0`**. Avec `AUTH_JWKS_URL`, `DEV_MODE` n'a plus d'effet sur l'authentification.
+
+### Ce qu'il reste à faire côté application
+
+Le serveur sait vérifier un jeton ; l'application, elle, n'en obtient pas encore : les comptes sont locaux à l'appareil (`AuthRepository`, `SharedPreferences`). Il faut brancher la connexion sur le fournisseur choisi et envoyer `Authorization: Bearer <jeton>`. Tant que ce n'est pas fait, la boutique reste fermée côté APK — c'est la dernière marche, et elle est côté Android.
+
 ## Stripe
 
 L'adaptateur `stripe-provider.mjs` parle à l'API Stripe sans SDK : un `POST` pour ouvrir une session, une vérification de signature pour les confirmations.
@@ -164,7 +196,7 @@ Carte de test : `4242 4242 4242 4242`, une date future quelconque, un CVC à tro
 
 Il reste trois choses, dans cet ordre :
 
-1. **La vérification des jetons.** `authenticate()` accepte n'importe quel jeton en `DEV_MODE=1`. En production, valide la signature du jeton auprès du service d'authentification de l'application et extrais l'identifiant utilisateur. Tant que ce n'est pas fait, `DEV_MODE=0` fait échouer le démarrage — exprès.
+1. **La vérification des jetons.** Faite : voir la section « Identité ». Reste à obtenir un jeton côté application.
 2. **Le guichet de paiement.** Déjà fait pour Stripe : voir la section ci-dessus. `index.mjs` branche l'adaptateur dès que `STRIPE_SECRET_KEY` est présent.
 3. **La persistance.** Faite : `storage.mjs` écrit l'état dans un fichier JSON après chaque changement (fichier temporaire puis renommage atomique, permissions 600, liste d'évènements bornée à 500). Un fichier corrompu est déplacé, jamais écrasé. Le jour où il faudra plusieurs instances ou des requêtes, `createJsonStore` se remplace par SQLite — même interface `load`/`save`.
 

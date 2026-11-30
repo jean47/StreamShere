@@ -1,6 +1,7 @@
 import { createPaymentsServer } from './payments.mjs'
 import { createStripeProvider } from './stripe-provider.mjs'
 import { createJsonStore } from './storage.mjs'
+import { createJwtVerifier } from './auth.mjs'
 
 const port = Number(process.env.PORT ?? 8787)
 const devMode = process.env.DEV_MODE === '1'
@@ -25,10 +26,25 @@ if (stripeKey && !stripeWebhookSecret) {
   process.exit(1)
 }
 
-if (!devMode) {
+const authJwksUrl = process.env.AUTH_JWKS_URL
+const authIssuer = process.env.AUTH_ISSUER
+const authAudience = process.env.AUTH_AUDIENCE
+
+let verifier = null
+if (authJwksUrl) {
+  if (!authAudience) {
+    console.error(
+      'AUTH_AUDIENCE manquante : sans elle, un jeton valable pour un autre service ouvrirait cette boutique.'
+    )
+    process.exit(1)
+  }
+  verifier = createJwtVerifier({ jwksUrl: authJwksUrl, issuer: authIssuer, audience: authAudience })
+}
+
+if (!verifier && !devMode) {
   console.error(
-    'DEV_MODE=0 demandé, mais la vérification des jetons utilisateur n\'est pas encore branchée.\n' +
-      'Branchez le service d\'authentification dans authenticate() avant d\'exposer ce serveur.'
+    'Aucune vérification de jeton : DEV_MODE=0 refuse de démarrer.\n' +
+      'Renseignez AUTH_JWKS_URL et AUTH_AUDIENCE, ou restez en DEV_MODE=1 pour un banc d\'essai.'
   )
   process.exit(1)
 }
@@ -60,7 +76,8 @@ const { server } = createPaymentsServer({
   webhookSecret: devWebhookSecret ?? stripeWebhookSecret,
   provider,
   store,
-  devMode: true
+  verifier,
+  devMode: !verifier
 })
 
 server.listen(port, () => {
@@ -70,6 +87,11 @@ server.listen(port, () => {
       ? `Prestataire : Stripe — ${Object.keys(priceIdsFromEnv()).length} prix préenregistrés, ` +
           `${Object.keys(priceIdsFromEnv()).length === 0 ? 'repli sur price_data (TVA non gérée par Stripe)' : 'TTC via Stripe Tax'}`
       : 'Prestataire : aucun — les URL de paiement pointent vers checkout.invalid'
+  )
+  console.log(
+    verifier
+      ? `Identité : jetons JWT vérifiés (${authJwksUrl})`
+      : 'Identité : AUCUNE VÉRIFICATION — le jeton fait office d\'identité (banc d\'essai uniquement)'
   )
   console.log(`État persisté dans ${dataFile}`)
   console.log('Routes : GET /v1/shop/plans · POST /v1/shop/session · POST /v1/webhooks/payments · GET /v1/subscriptions/me')
