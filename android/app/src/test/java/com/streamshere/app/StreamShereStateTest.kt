@@ -3,6 +3,7 @@ package com.streamshere.app
 import com.streamshere.app.data.AppRole
 import com.streamshere.app.data.CommunityRole
 import com.streamshere.app.data.MemoryStore
+import com.streamshere.app.data.NotificationKind
 import com.streamshere.app.ui.StreamShereState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +33,60 @@ class StreamShereStateTest {
         state.deletePost(id)
         assertTrue(state.posts.isEmpty())
         assertTrue(store.posts().isEmpty())
+    }
+
+    @Test
+    fun une_action_locale_cree_une_notification_non_lue() {
+        val state = StreamShereState(MemoryStore())
+        state.publish("Bonjour", null)
+
+        assertEquals(1, state.notifications.size)
+        assertEquals(NotificationKind.POSTS, state.notifications.first().kind)
+        assertEquals(1, state.unreadNotifications)
+
+        state.markNotificationsRead()
+        assertEquals(0, state.unreadNotifications)
+        assertTrue(state.notifications.first().read)
+    }
+
+    @Test
+    fun les_notifications_sont_conservees_dans_le_stockage() {
+        val store = MemoryStore()
+        val state = StreamShereState(store)
+        state.createCommunity("Les Rétros")
+        assertEquals(1, store.notifications().size)
+        assertEquals("COMMUNITIES", store.notifications().first().kind)
+    }
+
+    @Test
+    fun couper_une_categorie_bloque_ses_notifications() {
+        val state = StreamShereState(MemoryStore())
+        state.setNotificationPref(NotificationKind.POSTS, false)
+        state.publish("Silence", null)
+        assertTrue(state.notifications.isEmpty())
+
+        state.setNotificationPref(NotificationKind.POSTS, true)
+        state.publish("Visible", null)
+        assertEquals(1, state.notifications.size)
+    }
+
+    @Test
+    fun couper_les_notifications_globalement_bloque_tout() {
+        val state = StreamShereState(MemoryStore())
+        state.applyNotifications(false)
+        state.publish("Rien", null)
+        state.createCommunity("Rien non plus")
+        assertTrue(state.notifications.isEmpty())
+    }
+
+    @Test
+    fun vider_le_centre_efface_les_notifications() {
+        val state = StreamShereState(MemoryStore())
+        state.publish("Un", null)
+        state.publish("Deux", null)
+        state.clearNotifications()
+        assertTrue(state.notifications.isEmpty())
+        assertTrue(state.store.notifications().isEmpty())
     }
 
     @Test

@@ -26,6 +26,29 @@ data class Post(
     val shares: Int = 0
 )
 
+enum class NotificationKind(val label: String) {
+    POSTS("Publications"),
+    COMMENTS("Commentaires"),
+    LIVES("Directs"),
+    COMMUNITIES("Communautés"),
+    SYSTEM("Application");
+
+    companion object {
+        fun fromName(value: String?): NotificationKind =
+            entries.firstOrNull { it.name == value } ?: SYSTEM
+    }
+}
+
+data class AppNotification(
+    val id: String,
+    val kind: NotificationKind,
+    val title: String,
+    val body: String,
+    val time: String,
+    val createdAt: Long,
+    val read: Boolean = false
+)
+
 data class PostComment(
     val id: String,
     val authorName: String,

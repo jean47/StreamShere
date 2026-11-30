@@ -53,6 +53,7 @@ import com.streamshere.app.ui.screens.LiveDetailScreen
 import com.streamshere.app.ui.screens.LiveScreen
 import com.streamshere.app.ui.screens.LoginScreen
 import com.streamshere.app.ui.screens.MessagesScreen
+import com.streamshere.app.ui.screens.NotificationsScreen
 import com.streamshere.app.ui.screens.OnboardingScreen
 import com.streamshere.app.ui.screens.ProfileScreen
 import com.streamshere.app.ui.screens.RegisterScreen
@@ -211,8 +212,12 @@ fun StreamShereApp() {
                     onOpenExplore = { navController.navigate("explore") },
                     onOpenMessages = { navController.navigate("messages") },
                     onOpenProfile = { navController.navigate("profile") },
-                    onOpenCommunities = { navController.navigate("communities") }
+                    onOpenCommunities = { navController.navigate("communities") },
+                    onOpenNotifications = { navController.navigate("notifications") }
                 )
+            }
+            composable("notifications") {
+                NotificationsScreen(state, onBack = { navController.popBackStack() })
             }
             composable("explore") {
                 ExploreScreen(state, onOpenProfile = { navController.navigate("profile") })
@@ -307,6 +312,7 @@ fun StreamShereApp() {
                     onOpenSubscriptions = { navController.navigate("subscriptions") },
                     onOpenCreatorSubscribers = { navController.navigate("creator-subscribers") },
                     onOpenBundleAdmin = { navController.navigate("bundle-admin") },
+                    onOpenNotifications = { navController.navigate("notifications") },
                     onOpenPrivacy = { navController.navigate("privacy") },
                     onOpenHelp = { navController.navigate("help") },
                     onLogout = {

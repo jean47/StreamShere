@@ -78,6 +78,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.streamshere.app.data.NotificationKind
 import com.streamshere.app.data.PulseComment
 import com.streamshere.app.data.PulseDraft
 import com.streamshere.app.data.PulseEditor
@@ -293,6 +294,11 @@ fun PulseScreen(
                             caption = caption,
                             hashtags = tags,
                             author = state.handle
+                        )
+                        state.notify(
+                            NotificationKind.POSTS,
+                            "Vidéo publiée",
+                            caption.ifBlank { "Nouvelle vidéo PULSE" }
                         )
                         draft?.let { store.deleteDraft(it.id, deleteFile = finalPath != it.path) }
                         drafts = store.drafts()

@@ -46,6 +46,16 @@ data class StoredCommunity(
     val imagePath: String = ""
 )
 
+data class StoredNotification(
+    val id: String,
+    val kind: String,
+    val title: String,
+    val body: String,
+    val time: String,
+    val createdAt: Long,
+    val read: Boolean
+)
+
 data class StoredPostComment(
     val id: String,
     val authorName: String,
@@ -99,6 +109,9 @@ interface Store {
     fun lives(): List<StoredLive>
     fun saveLives(list: List<StoredLive>)
 
+    fun notifications(): List<StoredNotification>
+    fun saveNotifications(list: List<StoredNotification>)
+
     fun postComments(): Map<String, List<StoredPostComment>>
     fun savePostComments(comments: Map<String, List<StoredPostComment>>)
 
@@ -140,6 +153,14 @@ class MemoryStore : Store {
     override fun communities() = storedCommunities
     override fun saveCommunities(list: List<StoredCommunity>) {
         storedCommunities = list
+    }
+
+    private var storedNotifications: List<StoredNotification> = emptyList()
+
+    override fun notifications(): List<StoredNotification> = storedNotifications
+
+    override fun saveNotifications(list: List<StoredNotification>) {
+        storedNotifications = list
     }
 
     private var storedPostComments: Map<String, List<StoredPostComment>> = emptyMap()
@@ -384,6 +405,41 @@ class PrefsStore(context: Context) : Store {
             )
         }
         prefs.edit().putString("community_posts_$communityId", array.toString()).apply()
+    }
+
+    override fun notifications(): List<StoredNotification> {
+        val array = runCatching { JSONArray(prefs.getString("notifications", "[]")) }.getOrNull()
+            ?: return emptyList()
+        return (0 until array.length()).mapNotNull { index ->
+            array.optJSONObject(index)?.let { item ->
+                StoredNotification(
+                    id = item.optString("id"),
+                    kind = item.optString("kind"),
+                    title = item.optString("title"),
+                    body = item.optString("body"),
+                    time = item.optString("time"),
+                    createdAt = item.optLong("created_at"),
+                    read = item.optBoolean("read")
+                )
+            }
+        }
+    }
+
+    override fun saveNotifications(list: List<StoredNotification>) {
+        val array = JSONArray()
+        list.forEach { item ->
+            array.put(
+                JSONObject()
+                    .put("id", item.id)
+                    .put("kind", item.kind)
+                    .put("title", item.title)
+                    .put("body", item.body)
+                    .put("time", item.time)
+                    .put("created_at", item.createdAt)
+                    .put("read", item.read)
+            )
+        }
+        prefs.edit().putString("notifications", array.toString()).apply()
     }
 
     override fun postComments(): Map<String, List<StoredPostComment>> {

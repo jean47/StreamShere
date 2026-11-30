@@ -29,6 +29,7 @@ import com.streamshere.app.ui.screens.RegisterScreen
 import com.streamshere.app.ui.screens.BundleAdminScreen
 import com.streamshere.app.ui.screens.CreatorSubscribersScreen
 import com.streamshere.app.ui.screens.MySubscriptionsScreen
+import com.streamshere.app.ui.screens.NotificationsScreen
 import com.streamshere.app.ui.screens.OffersScreen
 import com.streamshere.app.ui.screens.HelpScreen
 import com.streamshere.app.ui.screens.BroadcastScreen
@@ -107,7 +108,7 @@ class ScreenshotTest {
     }
 
     @Test
-    fun home() = capture("02-accueil") { HomeScreen(StreamShereState(), {}, {}, {}, {}) }
+    fun home() = capture("02-accueil") { HomeScreen(StreamShereState(), {}, {}, {}, {}, {}) }
 
     @Test
     fun explore() = capture("03-explorer") { ExploreScreen(StreamShereState(), {}) }
@@ -157,8 +158,17 @@ class ScreenshotTest {
     fun editProfile() = capture("08-profil-edition") { EditProfileScreen(StreamShereState(), {}) }
 
     @Test
+    fun notifications() = capture("20-notifications") {
+        val state = StreamShereState().apply {
+            publish("Première publication", null)
+            createCommunity("Les Rétros")
+        }
+        NotificationsScreen(state, {})
+    }
+
+    @Test
     fun settings() = capture("09-reglages") {
-        SettingsScreen(StreamShereState(), {}, {}, null, {}, {}, {}, {}, {}, {}, {}, {})
+        SettingsScreen(StreamShereState(), {}, {}, null, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 
     private fun billing(): BillingState =

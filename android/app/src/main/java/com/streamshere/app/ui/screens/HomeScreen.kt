@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PhotoCamera
@@ -67,6 +69,7 @@ import com.streamshere.app.ui.theme.NeonViolet
 import com.streamshere.app.ui.theme.OutlineSoft
 import com.streamshere.app.ui.theme.SurfaceDark
 import com.streamshere.app.ui.theme.SurfaceElevated
+import com.streamshere.app.ui.theme.LiveRed
 import com.streamshere.app.ui.theme.TextMuted
 import com.streamshere.app.ui.theme.TextPrimary
 import com.streamshere.app.ui.theme.VioletBright
@@ -77,7 +80,8 @@ fun HomeScreen(
     onOpenExplore: () -> Unit,
     onOpenMessages: () -> Unit,
     onOpenProfile: () -> Unit,
-    onOpenCommunities: () -> Unit
+    onOpenCommunities: () -> Unit,
+    onOpenNotifications: () -> Unit
 ) {
     var composerText by remember { mutableStateOf("") }
     var composerImage by remember { mutableStateOf<String?>(null) }
@@ -96,7 +100,15 @@ fun HomeScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item { HomeHeader(avatar = state.currentUser, onMessages = onOpenMessages, onProfile = onOpenProfile) }
+        item {
+            HomeHeader(
+                avatar = state.currentUser,
+                unread = state.unreadNotifications,
+                onMessages = onOpenMessages,
+                onNotifications = onOpenNotifications,
+                onProfile = onOpenProfile
+            )
+        }
         item { SearchPill("Rechercher sur StreamShere…", onClick = onOpenExplore) }
         item {
             ComposerCard(
@@ -209,7 +221,13 @@ fun HomeScreen(
 }
 
 @Composable
-private fun HomeHeader(avatar: Creator, onMessages: () -> Unit, onProfile: () -> Unit) {
+private fun HomeHeader(
+    avatar: Creator,
+    unread: Int,
+    onMessages: () -> Unit,
+    onNotifications: () -> Unit,
+    onProfile: () -> Unit
+) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         StreamShereLogo(38.dp)
         Spacer(Modifier.width(10.dp))
@@ -221,6 +239,26 @@ private fun HomeHeader(avatar: Creator, onMessages: () -> Unit, onProfile: () ->
                 color = TextMuted
             )
         }
+        Box {
+            IconCircle(Icons.Filled.Notifications, "Notifications", onNotifications)
+            if (unread > 0) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(16.dp)
+                        .background(LiveRed, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        if (unread > 9) "9+" else unread.toString(),
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.width(8.dp))
         IconCircle(Icons.Filled.ChatBubble, "Messages", onMessages)
         Spacer(Modifier.width(8.dp))
         Box(Modifier.clickable { onProfile() }) {

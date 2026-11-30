@@ -24,6 +24,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.streamshere.app.BuildConfig
 import com.streamshere.app.data.AppRole
+import com.streamshere.app.data.NotificationKind
 import com.streamshere.app.ui.StreamShereState
 import com.streamshere.app.ui.components.IconCircle
 import com.streamshere.app.ui.theme.LiveRed
@@ -51,6 +53,7 @@ fun SettingsScreen(
     onOpenSubscriptions: () -> Unit,
     onOpenCreatorSubscribers: () -> Unit,
     onOpenBundleAdmin: () -> Unit,
+    onOpenNotifications: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenHelp: () -> Unit,
     onLogout: () -> Unit
@@ -88,6 +91,30 @@ fun SettingsScreen(
                 checked = state.notificationsEnabled,
                 onChange = { state.applyNotifications(it) }
             )
+            SettingsAction(
+                title = "Centre de notifications",
+                subtitle = if (state.unreadNotifications > 0)
+                    "${state.unreadNotifications} non lue${if (state.unreadNotifications > 1) "s" else ""}"
+                else "Aucune alerte non lue",
+                onClick = onOpenNotifications
+            )
+            SettingsSection("Préférences de notification")
+            NotificationKind.entries.forEach { kind ->
+                key(kind.name, state.notificationsPrefVersion) {
+                    SettingsSwitch(
+                        title = kind.label,
+                        subtitle = when (kind) {
+                            NotificationKind.POSTS -> "Publications et vidéos PULSE"
+                            NotificationKind.COMMENTS -> "Commentaires reçus"
+                            NotificationKind.LIVES -> "Directs programmés et terminés"
+                            NotificationKind.COMMUNITIES -> "Création et modifications de communautés"
+                            NotificationKind.SYSTEM -> "Application : mises à jour, réglages"
+                        },
+                        checked = state.notificationPref(kind),
+                        onChange = { state.setNotificationPref(kind, it) }
+                    )
+                }
+            }
             SettingsSwitch(
                 title = "Afficher mon activité",
                 subtitle = "Partager ton statut en ligne",
@@ -162,6 +189,17 @@ fun SettingsScreen(
             Spacer(Modifier.height(24.dp))
         }
     }
+}
+
+@Composable
+private fun SettingsSection(title: String) {
+    Spacer(Modifier.height(10.dp))
+    Text(
+        title,
+        color = TextMuted,
+        fontSize = 11.sp,
+        modifier = Modifier.padding(top = 4.dp)
+    )
 }
 
 @Composable

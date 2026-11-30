@@ -25,7 +25,10 @@ import com.streamshere.app.data.StoredMember
 import com.streamshere.app.data.StoredConversation
 import com.streamshere.app.data.StoredLive
 import com.streamshere.app.data.StoredMessage
+import com.streamshere.app.data.AppNotification
+import com.streamshere.app.data.NotificationKind
 import com.streamshere.app.data.PostComment
+import com.streamshere.app.data.StoredNotification
 import com.streamshere.app.data.StoredPost
 import com.streamshere.app.data.StoredPostComment
 
@@ -38,6 +41,8 @@ private val palette = listOf(
 
 private fun colorsFor(seed: String): List<Color> =
     palette[(seed.hashCode() and 0x7fffffff) % palette.size]
+
+private const val MAX_NOTIFICATIONS = 60
 
 class StreamShereState(val store: Store = MemoryStore()) {
 
@@ -53,6 +58,7 @@ class StreamShereState(val store: Store = MemoryStore()) {
     val lives = mutableStateListOf<LiveStream>()
     val messages = mutableStateMapOf<String, List<Message>>()
     val postComments = mutableStateMapOf<String, List<PostComment>>()
+    val notifications = mutableStateListOf<AppNotification>()
     val liked = mutableStateListOf<String>()
     val joined = mutableStateListOf<String>()
     val appRoles = mutableStateMapOf<String, AppRole>()
@@ -100,6 +106,20 @@ class StreamShereState(val store: Store = MemoryStore()) {
         }
         joined.clear()
         joined.addAll(storedCommunities.filter { it.joined }.map { it.id })
+        notifications.clear()
+        runCatching { store.notifications() }.getOrDefault(emptyList()).forEach {
+            notifications.add(
+                AppNotification(
+                    id = it.id,
+                    kind = NotificationKind.fromName(it.kind),
+                    title = it.title,
+                    body = it.body,
+                    time = it.time,
+                    createdAt = it.createdAt,
+                    read = it.read
+                )
+            )
+        }
         postComments.clear()
         runCatching { store.postComments() }.getOrDefault(emptyMap()).forEach { (postId, list) ->
             postComments[postId] = list.map {
@@ -130,6 +150,7 @@ class StreamShereState(val store: Store = MemoryStore()) {
             )
         )
         persistPosts()
+        notify(NotificationKind.POSTS, "Publication envoyée", text.trim().take(80).ifBlank { "Photo publiée" })
     }
 
     fun updatePost(postId: String, text: String) {
@@ -170,6 +191,7 @@ class StreamShereState(val store: Store = MemoryStore()) {
             posts[index] = posts[index].copy(comments = existing.size + 1)
             persistPosts()
         }
+        notify(NotificationKind.COMMENTS, "Nouveau commentaire", clean.take(80))
     }
 
     fun toggleLike(postId: String) {
@@ -270,6 +292,7 @@ class StreamShereState(val store: Store = MemoryStore()) {
         joined.add(id)
         communityMessages[id] = emptyList()
         persistCommunities()
+        notify(NotificationKind.COMMUNITIES, "Communauté créée", cleanName)
     }
 
     /** Le fondateur et les admins peuvent modifier nom, description et image, à tout moment. */
@@ -291,6 +314,7 @@ class StreamShereState(val store: Store = MemoryStore()) {
             imagePath = imagePath
         )
         persistCommunities()
+        notify(NotificationKind.COMMUNITIES, "Communauté mise à jour", cleanName)
         return true
     }
 
@@ -476,6 +500,7 @@ class StreamShereState(val store: Store = MemoryStore()) {
             )
         )
         persistLives()
+        notify(NotificationKind.LIVES, "Direct programmé", title.trim())
     }
 
     fun startLive(liveId: String) {
@@ -495,6 +520,62 @@ class StreamShereState(val store: Store = MemoryStore()) {
     fun applyNotifications(enabled: Boolean) {
         notificationsEnabled = enabled
         store.setFlag("notifications", enabled)
+    }
+
+    val unreadNotifications: Int
+        get() = notifications.count { !it.read }
+
+    fun notificationPref(kind: NotificationKind): Boolean =
+        store.flag("notif_${kind.name.lowercase()}", true)
+
+    fun setNotificationPref(kind: NotificationKind, enabled: Boolean) {
+        store.setFlag("notif_${kind.name.lowercase()}", enabled)
+        // Réveille les écrans qui lisent la préférence.
+        notificationsPrefVersion++
+    }
+
+    var notificationsPrefVersion by mutableStateOf(0)
+        private set
+
+    /** Enregistre un évènement local. Aucun envoi réseau : tout reste sur l'appareil. */
+    fun notify(kind: NotificationKind, title: String, body: String) {
+        if (!notificationsEnabled) return
+        if (!notificationPref(kind)) return
+        notifications.add(
+            0,
+            AppNotification(
+                id = newId("n"),
+                kind = kind,
+                title = title,
+                body = body,
+                time = "à l'instant",
+                createdAt = System.currentTimeMillis()
+            )
+        )
+        if (notifications.size > MAX_NOTIFICATIONS) {
+            notifications.removeRange(MAX_NOTIFICATIONS, notifications.size)
+        }
+        persistNotifications()
+    }
+
+    fun markNotificationsRead() {
+        val updated = notifications.map { it.copy(read = true) }
+        notifications.clear()
+        notifications.addAll(updated)
+        persistNotifications()
+    }
+
+    fun clearNotifications() {
+        notifications.clear()
+        persistNotifications()
+    }
+
+    private fun persistNotifications() {
+        store.saveNotifications(
+            notifications.map {
+                StoredNotification(it.id, it.kind.name, it.title, it.body, it.time, it.createdAt, it.read)
+            }
+        )
     }
 
     fun applyActivityVisibility(enabled: Boolean) {

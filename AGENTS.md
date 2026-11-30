@@ -44,6 +44,13 @@ Release GitHub `android-vX.Y.Z` avec `StreamShere-X.Y.Z.apk` **et** `.aab`. Incr
 - `updateCommunity(id, nom, description, imagePath)` : fondateur et admins seulement, renvoie `false` sinon. Un nom vide conserve l'ancien. `updateCommunityDescription` reste un raccourci.
 - L'image est une copie locale (`LocalImages`, dossier `files/identity`), affichée à la place du dégradé dans l'en-tête.
 
+## Notifications (0.9.2)
+
+- `AppNotification` + `Store.notifications()` : liste locale plafonnée à 60, jamais envoyée au réseau.
+- `StreamShereState.notify(kind, titre, corps)` respecte le commutateur global (`notificationsEnabled`) et la préférence de la catégorie (`notif_<kind>`).
+- Évènements émis : publication, commentaire, vidéo PULSE, création/mise à jour de communauté, direct programmé.
+- `ui/screens/NotificationsScreen.kt` (route `notifications`) : non lues surlignées, « Tout lire », « Vider le centre ». Cloche avec compteur dans l'en-tête de l'accueil.
+
 ## Identité
 
 - `Store.userAvatarPath` / `userBannerPath` : chemins locaux, jamais des URI de galerie (non stables).
