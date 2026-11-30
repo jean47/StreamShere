@@ -155,7 +155,7 @@ jobs:
             || { echo "::error::dataExtractionRules absente"; exit 1; }
 
           # Le FileProvider ne sert que le cache des mises à jour, et n'est pas exporté.
-          printf '%s\n' "$manifeste" | grep -q "com.streamshere.app.updates" \
+          printf '%s\n' "$manifeste" | grep -qE "com\.streamshere\.app(\.v2)?\.updates" \
             || { echo "::error::FileProvider des mises à jour absent"; exit 1; }
           grep -q "cache-path" android/app/src/main/res/xml/file_paths.xml \
             || { echo "::error::file_paths.xml ne limite plus le partage au cache"; exit 1; }
@@ -193,6 +193,12 @@ jobs:
           echo "versionCode=$code (attendu $attendu_code) versionName=$nom (attendu $attendu_nom)"
           [ "$code" = "$attendu_code" ] || { echo "::error::versionCode $code != $attendu_code"; exit 1; }
           [ "$nom" = "$attendu_nom" ] || { echo "::error::versionName $nom != $attendu_nom"; exit 1; }
+
+          # Identifiant distinct de la 0.9.6 : sans lui, l'APK remplacerait l'application
+          # déjà installée au lieu de s'installer côte à côte.
+          paquet=$(printf '%s\n' "$badging" | sed -n "s/^package: name='\([^']*\)'.*/\1/p" | head -1)
+          echo "applicationId=$paquet (attendu com.streamshere.app.v2)"
+          [ "$paquet" = "com.streamshere.app.v2" ] || { echo "::error::applicationId $paquet inattendu"; exit 1; }
 
           cd release-files
           sha256sum "StreamShere-$VERSION.apk" "StreamShere-$VERSION.aab" | tee SHA256SUMS.txt

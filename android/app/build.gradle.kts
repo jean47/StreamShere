@@ -62,6 +62,9 @@ android {
 
     buildTypes {
         release {
+            // Installation côte à côte avec la 0.9.6 : identifiant distinct, même
+            // namespace. Les autorités du FileProvider suivent l'applicationId.
+            applicationIdSuffix = ".v2"
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             if (hasReleaseKey) signingConfig = signingConfigs.getByName("release")
